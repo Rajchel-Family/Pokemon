@@ -3,12 +3,14 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { handler } = require("./netlify/functions/card-prices");
+const { handleApi } = require("./api");
 
 // Only these files are public
 const FILES = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/index.html": ["index.html", "text/html; charset=utf-8"],
   "/celebration30.js": ["celebration30.js", "text/javascript; charset=utf-8"],
+  "/account.js": ["account.js", "text/javascript; charset=utf-8"],
   "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"],
   "/icon-512.png": ["icon-512.png", "image/png"],
   "/prices.json": ["prices.json", "application/json"],
@@ -17,6 +19,8 @@ const FILES = {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
+
+    if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url.pathname);
 
     // Same path as on Netlify, so the app needs no changes
     if (url.pathname === "/.netlify/functions/card-prices") {
