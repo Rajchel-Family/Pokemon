@@ -35,7 +35,20 @@ const SCHEMA = `
     card_id TEXT NOT NULL,
     PRIMARY KEY (user_id, set_id, card_id)
   );
+  -- The price the user picked for a card (e.g. near mint or PSA 10)
+  CREATE TABLE IF NOT EXISTS card_values (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    set_id TEXT NOT NULL,
+    card_id TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    value NUMERIC(12,2) NOT NULL,
+    PRIMARY KEY (user_id, set_id, card_id)
+  );
 `;
+
+const GRADES = new Set(["nm", "lp", "mp", "psa10", "psa9", "psa8", "psa7", "psa6", "market", "low", "mid"]);
+const validPrice = (p) =>
+  p === null || (p && GRADES.has(p.grade) && Number.isFinite(p.value) && p.value >= 0 && p.value < 1e9);
 
 let pool;
 let ready;
@@ -143,7 +156,10 @@ const routes = {
     const r = await q.query("SELECT set_id, card_id FROM owned WHERE user_id = $1", [user.id]);
     const owned = { base: [], celebration: [] };
     for (const row of r.rows) owned[row.set_id]?.push(row.card_id);
-    return { user: user.username, owned };
+    const v = await q.query("SELECT set_id, card_id, grade, value FROM card_values WHERE user_id = $1", [user.id]);
+    const values = { base: {}, celebration: {} };
+    for (const row of v.rows) if (values[row.set_id]) values[row.set_id][row.card_id] = [row.grade, Number(row.value)];
+    return { user: user.username, owned, values };
   },
 
   "POST /api/signup": async (req, res) => {
@@ -181,18 +197,35 @@ const routes = {
     return { user: null };
   },
 
-  // Mark cards owned or not: { user, ops: [{ set, card, owned }] }
+  // Changes: { user, ops: [{ set, card, owned } or { set, card, price }] }
+  // price is { grade, value }, or null to clear it
   "POST /api/owned": async (req) => {
     const body = await readJson(req);
     const user = await currentUser(req);
     // The name check stops one account's unsent changes landing in another
     if (!user || user.username !== body.user) throw new HttpError(401, "Sign in again");
     if (!Array.isArray(body.ops) || body.ops.length > MAX_OPS) throw new HttpError(400, "Bad request");
-    const ops = body.ops.filter((o) => o && Object.hasOwn(CARDS, o.set) && CARDS[o.set].has(o.card));
+    const ops = body.ops.filter((o) => o && Object.hasOwn(CARDS, o.set) && CARDS[o.set].has(o.card) &&
+      (o.price === undefined ? typeof o.owned === "boolean" : validPrice(o.price)));
     const client = await (await db()).connect();
     try {
       await client.query("BEGIN");
       for (const o of ops) {
+        if (o.price !== undefined) {
+          if (o.price) {
+            await client.query(
+              `INSERT INTO card_values (user_id, set_id, card_id, grade, value) VALUES ($1, $2, $3, $4, $5)
+               ON CONFLICT (user_id, set_id, card_id) DO UPDATE SET grade = $4, value = $5`,
+              [user.id, o.set, o.card, o.price.grade, o.price.value]
+            );
+          } else {
+            await client.query(
+              "DELETE FROM card_values WHERE user_id = $1 AND set_id = $2 AND card_id = $3",
+              [user.id, o.set, o.card]
+            );
+          }
+          continue;
+        }
         await client.query(
           o.owned
             ? "INSERT INTO owned (user_id, set_id, card_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"

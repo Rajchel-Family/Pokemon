@@ -50,6 +50,14 @@
   .c .tick{position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:var(--need);color:#fff;font-size:10px;line-height:16px;font-weight:800}
   .c.have .tick{background:var(--have)}
   .holo{position:absolute;top:3px;left:3px;background:var(--accent);color:#111;font-size:7px;font-weight:800;padding:1px 3px;border-radius:4px}
+  .value{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;font-size:12px;color:var(--dim)}
+  .value b{font-size:18px;color:var(--have);margin-left:4px}
+  button.price-cell{border:2px solid transparent;font:inherit;color:inherit;width:100%;cursor:pointer}
+  button.price-cell:disabled{cursor:default}
+  button.price-cell.picked{border-color:var(--have);background:rgba(46,204,113,.14)}
+  .pick-note{padding:0 16px 14px;font-size:12px;color:var(--dim)}
+  .pick-note b{color:var(--have)}
+  .pick-note button{background:none;border:0;color:var(--need);font:inherit;text-decoration:underline;padding:0 0 0 6px}
   .empty{padding:30px;text-align:center;color:var(--dim)}
   @media (min-width:480px){.grid{grid-template-columns:repeat(5,1fr)}}
   @media (min-width:600px){.grid{grid-template-columns:repeat(6,1fr)}}
@@ -97,6 +105,7 @@
   </div>
   <h1><span id="title"></span> <small id="count"></small></h1>
   <div class="bar"><div id="fill"></div></div>
+  <div class="value"><span>Collection value<b id="value"></b></span><span id="value-note"></span></div>
   <div class="tabs" id="tabs">
     <button data-f="all" class="on">All</button>
     <button data-f="need">Need</button>
@@ -130,7 +139,7 @@ const SETS={
 const SET_KEY="activeSet";
 let setId="base";
 try{const s=localStorage.getItem(SET_KEY);if(SETS[s])setId=s}catch(e){}
-let set,cards,byId,owned;
+let set,cards,byId,owned,values;
 let filter="all";
 const save=()=>{try{localStorage.setItem(Account.storageKey(set.key),JSON.stringify([...owned]))}catch(e){}};
 const main=document.getElementById("main");
@@ -145,14 +154,36 @@ function loadSet(id){
   render();
 }
 
+function stored(key,fallback){
+  try{return JSON.parse(localStorage.getItem(Account.storageKey(key)))??fallback}catch(e){return fallback}
+}
 function readOwned(){
-  owned=new Set();
-  try{owned=new Set(JSON.parse(localStorage.getItem(Account.storageKey(set.key))||"[]"))}catch(e){}
+  owned=new Set(stored(set.key,[]));
+  values=stored(`${set.key}Values`,{}); // card id -> [price option, dollars]
+}
+const saveValues=()=>{try{localStorage.setItem(Account.storageKey(`${set.key}Values`),JSON.stringify(values))}catch(e){}};
+
+// Only cards marked as owned count towards the value
+function collectionValue(s){
+  const have=s===set?owned:new Set(stored(s.key,[]));
+  const prices=s===set?values:stored(`${s.key}Values`,{});
+  let total=0,priced=0;
+  for(const id of have){const p=prices[id];if(p){total+=p[1];priced++}}
+  return {total,priced,count:have.size};
+}
+function showValue(){
+  const here=collectionValue(set);
+  const all=Object.values(SETS).reduce((sum,s)=>sum+collectionValue(s).total,0);
+  document.getElementById("value").textContent=fmt(here.total);
+  const missing=here.count-here.priced;
+  document.getElementById("value-note").textContent=
+    `Both sets ${fmt(all)}`+(missing?` · ${missing} owned not priced`:"");
 }
 
 function progress(){
   document.getElementById("count").textContent=`${owned.size} / ${cards.length}`;
   document.getElementById("fill").style.width=owned.size/cards.length*100+"%";
+  showValue();
 }
 
 function render(){
@@ -212,7 +243,8 @@ document.getElementById("exp").onclick=async()=>{
 document.getElementById("rst").onclick=()=>{
   if(confirm(`Clear all ${set.title} cards you've marked as owned?`)){
     for(const id of owned)Account.record(setId,String(id),false);
-    owned.clear();save();render();Account.push();
+    for(const id of Object.keys(values))Account.recordValue(setId,id,null);
+    owned.clear();values={};save();saveValues();render();Account.push();
   }
 };
 // ── Pricing sheet ──────────────────────────────────────────────
@@ -229,7 +261,42 @@ overlay.addEventListener("click",closeSheet);
 
 function fmt(v){return v!=null?"$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):null}
 
-const priceCell=(lbl,val,grade)=>`<div class="price-cell${grade?" grade":""}"><div class="label">${lbl}</div><div class="amount${val==null?" nil":""}">${val!=null?fmt(val):"—"}</div></div>`;
+const LABELS={nm:"Near Mint",lp:"Lightly Played",mp:"Moderately Played",psa10:"PSA 10",psa9:"PSA 9",psa8:"PSA 8",psa7:"PSA 7",psa6:"PSA 6",market:"Market",low:"Low",mid:"Mid"};
+// Each price is a button that picks it as this card's value
+const priceCell=(lbl,option,val,graded)=>`<button class="price-cell${graded?" grade":""}" data-option="${option}" data-value="${val??""}"${val==null?" disabled":""}><div class="label">${lbl}</div><div class="amount${val==null?" nil":""}">${val!=null?fmt(val):"—"}</div></button>`;
+
+let sheetCard; // the card whose prices are showing
+function markPicked(){
+  const pick=values[sheetCard.id];
+  sheetBody.querySelectorAll("[data-option]").forEach(b=>{
+    const on=pick?.[0]===b.dataset.option;
+    b.classList.toggle("picked",on);b.setAttribute("aria-pressed",on);
+  });
+  const note=document.getElementById("pick-note");
+  if(note)note.innerHTML=pick
+    ?`Counted in your collection as <b>${LABELS[pick[0]]} · ${fmt(pick[1])}</b><button data-clear>Remove</button>`
+    :"Tap a price to count this card in your collection value.";
+}
+function setValue(c,price){
+  if(price){
+    values[c.id]=price;
+    if(!owned.has(c.id)){owned.add(c.id);save();Account.record(setId,String(c.id),true)}
+  }else delete values[c.id];
+  saveValues();
+  Account.recordValue(setId,String(c.id),price);
+  Account.push();
+  render();markPicked();
+}
+function showPrices(html){
+  sheetBody.innerHTML=html;
+  markPicked();
+}
+document.getElementById("sheet-body").addEventListener("click",e=>{
+  const b=e.target.closest("[data-option],[data-clear]");if(!b)return;
+  const option=b.dataset.option;
+  const same=values[sheetCard.id]?.[0]===option;
+  setValue(sheetCard,!option||same?null:[option,Number(b.dataset.value)]);
+});
 
 function sheetHead(c,line,badge){
   return `<div class="sheet-head">
@@ -250,20 +317,21 @@ function baseSheet(c,d){
     <div class="sheet-section">
       <h3>Raw Prices (TCGPlayer)</h3>
       <div class="price-row">
-        ${priceCell("NM",prices?.nm??null)}
-        ${priceCell("LP",prices?.lp??null)}
-        ${priceCell("MP",prices?.mp??null)}
+        ${priceCell("NM","nm",prices?.nm??null)}
+        ${priceCell("LP","lp",prices?.lp??null)}
+        ${priceCell("MP","mp",prices?.mp??null)}
       </div>
     </div>
     <div class="sheet-section">
       <h3>Graded (PSA · eBay)</h3>
       <div class="graded-row">
-        ${priceCell("PSA 10",psa?.psa10??null,true)}${priceCell("PSA 9",psa?.psa9??null,true)}${priceCell("PSA 8",psa?.psa8??null,true)}
+        ${priceCell("PSA 10","psa10",psa?.psa10??null,true)}${priceCell("PSA 9","psa9",psa?.psa9??null,true)}${priceCell("PSA 8","psa8",psa?.psa8??null,true)}
       </div>
       <div class="graded-row last">
-        ${priceCell("PSA 7",psa?.psa7??null,true)}${priceCell("PSA 6",psa?.psa6??null,true)}
+        ${priceCell("PSA 7","psa7",psa?.psa7??null,true)}${priceCell("PSA 6","psa6",psa?.psa6??null,true)}
       </div>
-    </div>`+reloadButton(c.id);
+    </div>
+    <div class="pick-note" id="pick-note"></div>`+reloadButton(c.id);
 }
 
 // 30th Celebration: TCGPlayer prices via TCGdex (no key needed, no graded prices)
@@ -272,9 +340,10 @@ function celebrationSheet(c,d){
     <div class="sheet-section">
       <h3>Raw Prices (TCGPlayer)</h3>
       <div class="price-row">
-        ${priceCell("Market",d.market)}${priceCell("Low",d.low)}${priceCell("Mid",d.mid)}
+        ${priceCell("Market","market",d.market)}${priceCell("Low","low",d.low)}${priceCell("Mid","mid",d.mid)}
       </div>
-    </div>`+reloadButton(c.id);
+    </div>
+    <div class="pick-note" id="pick-note"></div>`+reloadButton(c.id);
 }
 
 async function fetchPrices(c){
@@ -299,16 +368,22 @@ async function openPricing(id,force){
   sheet.classList.add("show");
   const request=++sheetRequest;
   const c=byId.get(String(id));
+  sheetCard=c;
   const draw=set===SETS.base?baseSheet:celebrationSheet;
   const cacheKey=`${setId}:${id}`;
   const hit=priceCache[cacheKey];
   // Base Set results without PSA data are refetched, as before
-  if(!force&&hit&&(set!==SETS.base||Object.keys(hit.psa).length>0)){sheetBody.innerHTML=draw(c,hit);return;}
+  if(!force&&hit&&(set!==SETS.base||Object.keys(hit.psa).length>0)){showPrices(draw(c,hit));return;}
   sheetBody.innerHTML=`<div class="sheet-loading">Loading prices…</div>`;
   try{
     const d=await fetchPrices(c);
     priceCache[cacheKey]=d;
-    if(request===sheetRequest)sheetBody.innerHTML=draw(c,d);
+    if(request!==sheetRequest)return;
+    // Bring a saved value up to date with the latest price
+    const pick=values[c.id];
+    const latest=pick&&({...d.prices,...d.psa,...d}[pick[0]]);
+    showPrices(draw(c,d));
+    if(typeof latest==="number"&&latest!==pick[1])setValue(c,[pick[0],latest]);
   }catch(e){
     if(request===sheetRequest)sheetBody.innerHTML=`<div class="sheet-error">Couldn't load prices. Try again.</div>`;
   }
