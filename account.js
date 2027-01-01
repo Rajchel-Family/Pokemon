@@ -47,13 +47,22 @@ const Account = (() => {
     write(queueKey(), q);
   }
 
+  // price is [grade, value], or null to clear it
+  function recordValue(set, card, price) {
+    if (!user) return;
+    const q = queue();
+    q[`${set}|${card}|value`] = [price, ++seq];
+    write(queueKey(), q);
+  }
+
   async function flush() {
     while (user) {
       const batch = Object.entries(queue()).slice(0, 500);
       if (!batch.length) return;
-      const ops = batch.map(([k, [owned]]) => {
-        const [set, card] = k.split("|");
-        return { set, card, owned };
+      const ops = batch.map(([k, [data]]) => {
+        const [set, card, isValue] = k.split("|");
+        if (!isValue) return { set, card, owned: data };
+        return { set, card, price: data && { grade: data[0], value: data[1] } };
       });
       await api("/api/owned", { user, ops });
       const q = queue();
@@ -76,11 +85,15 @@ const Account = (() => {
     const unsent = Object.entries(queue());
     for (const [set, key] of Object.entries(SETS_KEYS)) {
       const cards = new Set((me.owned[set] || []).map((c) => toStored(set, c)));
-      for (const [k, [owned]] of unsent) {
-        const [s, card] = k.split("|");
-        if (s === set) owned ? cards.add(toStored(set, card)) : cards.delete(toStored(set, card));
+      const values = { ...me.values?.[set] };
+      for (const [k, [data]] of unsent) {
+        const [s, card, isValue] = k.split("|");
+        if (s !== set) continue;
+        if (isValue) data ? (values[card] = data) : delete values[card];
+        else data ? cards.add(toStored(set, card)) : cards.delete(toStored(set, card));
       }
       write(storageKey(key), [...cards]);
+      write(storageKey(`${key}Values`), values);
     }
     onChange();
   }
@@ -104,14 +117,17 @@ const Account = (() => {
   // Offer to copy cards marked while signed out into the account, once
   function importGuest() {
     const ops = [];
+    const values = [];
     for (const [set, key] of Object.entries(SETS_KEYS)) {
       for (const card of read(key, [])) ops.push([set, String(card)]);
+      for (const [card, price] of Object.entries(read(`${key}Values`, {}))) values.push([set, card, price]);
     }
     const flag = `acct:${user}:imported`;
     if (!ops.length || read(flag, false)) return;
     write(flag, true);
     if (!confirm(`Add the ${ops.length} cards marked on this device to ${user}'s account?`)) return;
     for (const [set, card] of ops) record(set, card, true);
+    for (const [set, card, price] of values) recordValue(set, card, price);
   }
 
   async function signIn(mode, username, password) {
@@ -126,7 +142,8 @@ const Account = (() => {
     await push();
     if (pending() && !confirm(`${pending()} changes haven't been saved to your account. Sign out and lose them?`)) return false;
     await api("/api/logout", {});
-    for (const key of [...Object.values(SETS_KEYS), "queue"]) drop(`acct:${user}:${key}`);
+    const keys = Object.values(SETS_KEYS).flatMap((k) => [k, `${k}Values`]);
+    for (const key of [...keys, "queue"]) drop(`acct:${user}:${key}`);
     status = "";
     setUser(null);
     return true;
@@ -141,7 +158,7 @@ const Account = (() => {
   }
 
   return {
-    start, record, push, signIn, signOut, storageKey,
+    start, record, recordValue, push, signIn, signOut, storageKey,
     get user() { return user; },
     get available() { return available; },
     get status() { return status; },
