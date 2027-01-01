@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Base Set">
+<meta name="apple-mobile-web-app-title" content="Card Tracker">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14161c">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
-<title>Base Set Tracker</title>
+<title>Card Tracker</title>
 <style>
   :root{--bg:#14161c;--card:#1e222b;--line:#2c313c;--text:#f2f4f8;--dim:#8b93a3;--have:#2ecc71;--need:#e74c3c;--accent:#ffcb05}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -20,6 +20,9 @@
   h1 small{color:var(--dim);font-weight:500;font-size:13px}
   .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
   .bar>div{height:100%;background:var(--have);width:0;transition:width .25s}
+  .sets{display:flex;gap:4px;margin-bottom:10px;padding:3px;border-radius:11px;background:var(--card)}
+  .sets button{flex:1;padding:7px 0;border:0;border-radius:8px;background:none;color:var(--dim);font-size:13px;font-weight:600}
+  .sets button.on{background:var(--line);color:var(--text)}
   .tabs{display:flex;gap:6px;margin-top:10px}
   .tabs button{flex:1;padding:9px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--dim);font-size:14px;font-weight:600}
   .tabs button.on{background:var(--accent);color:#111;border-color:var(--accent)}
@@ -73,7 +76,11 @@
 </head>
 <body>
 <header>
-  <h1>Base Set <small id="count"></small></h1>
+  <div class="sets" id="sets">
+    <button data-s="base">Base Set</button>
+    <button data-s="celebration">30th Celebration</button>
+  </div>
+  <h1><span id="title"></span> <small id="count"></small></h1>
   <div class="bar"><div id="fill"></div></div>
   <div class="tabs" id="tabs">
     <button data-f="all" class="on">All</button>
@@ -91,56 +98,83 @@
   <button id="exp">Copy need-list</button>
   <button id="rst">Reset</button>
 </footer>
+<script src="celebration30.js"></script>
 <script>
 const NAMES="Alakazam,Blastoise,Chansey,Charizard,Clefairy,Gyarados,Hitmonchan,Machamp,Magneton,Mewtwo,Nidoking,Ninetales,Poliwrath,Raichu,Venusaur,Zapdos,Beedrill,Dragonair,Dugtrio,Electabuzz,Electrode,Pidgeotto,Arcanine,Charmeleon,Dewgong,Dratini,Farfetch'd,Growlithe,Haunter,Ivysaur,Jynx,Kadabra,Kakuna,Machoke,Magikarp,Magmar,Nidorino,Poliwhirl,Porygon,Raticate,Seel,Wartortle,Abra,Bulbasaur,Caterpie,Charmander,Diglett,Doduo,Drowzee,Gastly,Koffing,Machop,Magnemite,Metapod,Nidoran ♂,Onix,Pidgey,Pikachu,Poliwag,Ponyta,Rattata,Sandshrew,Squirtle,Starmie,Staryu,Tangela,Voltorb,Vulpix,Weedle,Clefairy Doll,Computer Search,Devolution Spray,Impostor Professor Oak,Item Finder,Lass,Pokémon Breeder,Pokémon Trader,Scoop Up,Super Energy Removal,Defender,Energy Retrieval,Full Heal,Maintenance,PlusPower,Pokémon Center,Pokémon Flute,Pokédex,Professor Oak,Revive,Super Potion,Bill,Energy Removal,Gust of Wind,Potion,Switch,Double Colorless Energy,Fighting Energy,Fire Energy,Grass Energy,Lightning Energy,Psychic Energy,Water Energy".split(",");
-const cards=NAMES.map((n,i)=>({n,num:i+1}));
-const GROUPS=[["Pokémon",1,69],["Trainer",70,95],["Energy",96,102]];
-const KEY="basesetOwned";
-let owned=new Set();
-try{owned=new Set(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch(e){}
+const BASE_CARDS=NAMES.map((n,i)=>{const num=i+1;return {
+  id:num,n,label:`${num}/102`,holo:num<=16,
+  group:num<=69?"Pokémon":num<=95?"Trainer":"Energy",
+  img:`https://images.pokemontcg.io/base1/${num}.png`
+}});
+const SETS={
+  base:{title:"Base Set",key:"basesetOwned",cards:BASE_CARDS},
+  celebration:{title:"30th Celebration",subtitle:"Mega Evolutions",key:"celebration30Owned",cards:CELEBRATION30}
+};
+const SET_KEY="activeSet";
+let setId="base";
+try{const s=localStorage.getItem(SET_KEY);if(SETS[s])setId=s}catch(e){}
+let set,cards,byId,owned;
 let filter="all";
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...owned]))}catch(e){}};
+const save=()=>{try{localStorage.setItem(set.key,JSON.stringify([...owned]))}catch(e){}};
 const main=document.getElementById("main");
+
+function loadSet(id){
+  setId=id;set=SETS[id];cards=set.cards;
+  byId=new Map(cards.map(c=>[String(c.id),c]));
+  owned=new Set();
+  try{owned=new Set(JSON.parse(localStorage.getItem(set.key)||"[]"))}catch(e){}
+  try{localStorage.setItem(SET_KEY,id)}catch(e){}
+  document.getElementById("title").textContent=set.title;
+  document.querySelectorAll("#sets button").forEach(b=>b.classList.toggle("on",b.dataset.s===id));
+  render();
+}
+
+function progress(){
+  document.getElementById("count").textContent=`${owned.size} / ${cards.length}`;
+  document.getElementById("fill").style.width=owned.size/cards.length*100+"%";
+}
 
 function render(){
   main.innerHTML="";
   let shown=0;
-  for(const [g,a,b] of GROUPS){
-    const list=cards.filter(c=>c.num>=a&&c.num<=b&&(filter==="all"||(filter==="have")===owned.has(c.num)));
+  for(const g of new Set(cards.map(c=>c.group))){
+    const list=cards.filter(c=>c.group===g&&(filter==="all"||(filter==="have")===owned.has(c.id)));
     if(!list.length)continue;
     shown+=list.length;
     const h=document.createElement("div");h.className="group";h.textContent=g;main.append(h);
     const grid=document.createElement("div");grid.className="grid";
     for(const c of list){
       const el=document.createElement("button");
-      el.className="c"+(owned.has(c.num)?" have":"");
-      el.dataset.n=c.num;
-      el.innerHTML=`<div class="img" style="background-image:url(https://images.pokemontcg.io/base1/${c.num}.png)"></div>`+
-        (c.num<=16?`<span class="holo">HOLO</span>`:"")+
-        `<span class="tick">${owned.has(c.num)?"✓":"✗"}</span>`+
-        `<div class="meta"><b>${c.num}/102 <span class="phint">$</span></b><span>${c.n}</span></div>`;
+      el.className="c"+(owned.has(c.id)?" have":"");
+      el.dataset.id=c.id;
+      el.innerHTML=`<div class="img" style="background-image:url(${c.img})"></div>`+
+        (c.holo?`<span class="holo">HOLO</span>`:"")+
+        `<span class="tick">${owned.has(c.id)?"✓":"✗"}</span>`+
+        `<div class="meta"><b>${c.label} <span class="phint">$</span></b><span>${c.n}</span></div>`;
       grid.append(el);
     }
     main.append(grid);
   }
   if(!shown)main.innerHTML=`<div class="empty">${filter==="need"?"You have them all! 🎉":"Nothing here yet."}</div>`;
-  document.getElementById("count").textContent=`${owned.size} / 102`;
-  document.getElementById("fill").style.width=owned.size/102*100+"%";
+  progress();
 }
 
 main.addEventListener("click",e=>{
-  if(e.target.closest(".meta")){openPricing(+e.target.closest(".c").dataset.n);return;}
   const el=e.target.closest(".c");if(!el)return;
-  const n=+el.dataset.n;
-  owned.has(n)?owned.delete(n):owned.add(n);
+  const c=byId.get(el.dataset.id);
+  if(e.target.closest(".meta")){openPricing(c.id);return;}
+  owned.has(c.id)?owned.delete(c.id):owned.add(c.id);
   save();
   if(filter==="all"){
     el.classList.toggle("have");
-    el.querySelector(".tick").textContent=owned.has(n)?"✓":"✗";
-    document.getElementById("count").textContent=`${owned.size} / 102`;
-    document.getElementById("fill").style.width=owned.size/102*100+"%";
+    el.querySelector(".tick").textContent=owned.has(c.id)?"✓":"✗";
+    progress();
     if(navigator.vibrate)navigator.vibrate(8);
   }else render();
+});
+document.getElementById("sets").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||b.dataset.s===setId)return;
+  loadSet(b.dataset.s);window.scrollTo(0,0);
 });
 document.getElementById("tabs").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -149,11 +183,11 @@ document.getElementById("tabs").addEventListener("click",e=>{
   render();window.scrollTo(0,0);
 });
 document.getElementById("exp").onclick=async()=>{
-  const t=cards.filter(c=>!owned.has(c.num)).map(c=>`${c.num} ${c.n}`).join("\n");
-  try{await navigator.clipboard.writeText("Base Set cards needed:\n"+t);alert("Need-list copied")}catch(e){prompt("Copy:",t)}
+  const t=cards.filter(c=>!owned.has(c.id)).map(c=>`${set===SETS.base?c.id:c.label} ${c.n}`).join("\n");
+  try{await navigator.clipboard.writeText(`${set.title} cards needed:\n`+t);alert("Need-list copied")}catch(e){prompt("Copy:",t)}
 };
 document.getElementById("rst").onclick=()=>{
-  if(confirm("Clear all cards you've marked as owned?")){owned.clear();save();render()}
+  if(confirm(`Clear all ${set.title} cards you've marked as owned?`)){owned.clear();save();render()}
 };
 // ── Pricing sheet ──────────────────────────────────────────────
 const overlay=document.getElementById("overlay");
@@ -169,22 +203,24 @@ overlay.addEventListener("click",closeSheet);
 
 function fmt(v){return v!=null?"$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):null}
 
-function renderSheet(cardNum,prices,error,psa){
-  const isHolo=cardNum<=16;
-  if(error){
-    sheetBody.innerHTML=`<div class="sheet-error">Couldn't load prices. Try again.</div>`;
-    return;
-  }
-  const priceCell=(lbl,val,grade)=>`<div class="price-cell${grade?" grade":""}"><div class="label">${lbl}</div><div class="amount${val==null?" nil":""}">${val!=null?fmt(val):"—"}</div></div>`;
-  sheetBody.innerHTML=`
-    <div class="sheet-head">
-      <div class="sheet-img" style="background-image:url(https://images.pokemontcg.io/base1/${cardNum}.png)"></div>
+const priceCell=(lbl,val,grade)=>`<div class="price-cell${grade?" grade":""}"><div class="label">${lbl}</div><div class="amount${val==null?" nil":""}">${val!=null?fmt(val):"—"}</div></div>`;
+
+function sheetHead(c,line,badge){
+  return `<div class="sheet-head">
+      <div class="sheet-img" style="background-image:url(${c.img})"></div>
       <div class="sheet-info">
-        <h2>${NAMES[cardNum-1]}</h2>
-        <p>${cardNum}/102 · Base Set${isHolo?" · Holo Rare":""}</p>
-        ${isHolo?'<span class="sheet-badge">Holographic</span>':""}
+        <h2>${c.n}</h2>
+        <p>${line}</p>
+        ${badge?`<span class="sheet-badge">${badge}</span>`:""}
       </div>
-    </div>
+    </div>`;
+}
+const reloadButton=id=>`<button class="sheet-reload" onclick="openPricing(${typeof id==="string"?`'${id}'`:id},true)">↻ Refresh prices</button>`;
+
+// Base Set: raw and PSA prices from the Netlify function
+function baseSheet(c,d){
+  const {prices,psa}=d;
+  return sheetHead(c,`${c.label} · Base Set${c.holo?" · Holo Rare":""}`,c.holo?"Holographic":"")+`
     <div class="sheet-section">
       <h3>Raw Prices (TCGPlayer)</h3>
       <div class="price-row">
@@ -201,28 +237,58 @@ function renderSheet(cardNum,prices,error,psa){
       <div class="graded-row last">
         ${priceCell("PSA 7",psa?.psa7??null,true)}${priceCell("PSA 6",psa?.psa6??null,true)}
       </div>
-    </div>
-    <button class="sheet-reload" onclick="openPricing(${cardNum},true)">↻ Refresh prices</button>`;
+    </div>`+reloadButton(c.id);
 }
 
-async function openPricing(cardNum,force){
+// 30th Celebration: TCGPlayer prices via TCGdex (no key needed, no graded prices)
+function celebrationSheet(c,d){
+  return sheetHead(c,`${c.label} · ${set.subtitle} ${set.title}`,c.rarity)+`
+    <div class="sheet-section">
+      <h3>Raw Prices (TCGPlayer)</h3>
+      <div class="price-row">
+        ${priceCell("Market",d.market)}${priceCell("Low",d.low)}${priceCell("Mid",d.mid)}
+      </div>
+    </div>`+reloadButton(c.id);
+}
+
+async function fetchPrices(c){
+  if(set===SETS.base){
+    const r=await fetch(`/.netlify/functions/card-prices?num=${c.id}`);
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    return {prices:d.prices,psa:d.psa||{}};
+  }
+  const r=await fetch(`https://api.tcgdex.net/v2/en/cards/${c.id}`);
+  if(!r.ok)throw new Error(r.status);
+  const t=(await r.json()).pricing?.tcgplayer||{};
+  const v=t.holofoil||t.normal||{};
+  const num=x=>typeof x==="number"?x:null;
+  return {market:num(v.marketPrice),low:num(v.lowPrice),mid:num(v.midPrice)};
+}
+
+let sheetRequest=0;
+async function openPricing(id,force){
   if(navigator.vibrate)navigator.vibrate(12);
   overlay.classList.add("show");
   sheet.classList.add("show");
-  if(!force&&priceCache[cardNum]){const c=priceCache[cardNum];if(c.psa&&Object.keys(c.psa).length>0){renderSheet(cardNum,c.prices,false,c.psa);return;}}
+  const request=++sheetRequest;
+  const c=byId.get(String(id));
+  const draw=set===SETS.base?baseSheet:celebrationSheet;
+  const cacheKey=`${setId}:${id}`;
+  const hit=priceCache[cacheKey];
+  // Base Set results without PSA data are refetched, as before
+  if(!force&&hit&&(set!==SETS.base||Object.keys(hit.psa).length>0)){sheetBody.innerHTML=draw(c,hit);return;}
   sheetBody.innerHTML=`<div class="sheet-loading">Loading prices…</div>`;
   try{
-    const r=await fetch(`/.netlify/functions/card-prices?num=${cardNum}`);
-    if(!r.ok)throw new Error(r.status);
-    const d=await r.json();
-    priceCache[cardNum]={prices:d.prices,psa:d.psa||{}};
-    renderSheet(cardNum,d.prices,false,d.psa);
+    const d=await fetchPrices(c);
+    priceCache[cacheKey]=d;
+    if(request===sheetRequest)sheetBody.innerHTML=draw(c,d);
   }catch(e){
-    renderSheet(cardNum,null,true);
+    if(request===sheetRequest)sheetBody.innerHTML=`<div class="sheet-error">Couldn't load prices. Try again.</div>`;
   }
 }
 
-render();
+loadSet(setId);
 </script>
 </body>
 </html>
