@@ -71,6 +71,8 @@ const SCHEMA = `
     collecting BOOLEAN NOT NULL,
     PRIMARY KEY (user_id, set_id)
   );
+  -- How many copies of an owned card
+  ALTER TABLE owned ADD COLUMN IF NOT EXISTS qty INTEGER NOT NULL DEFAULT 1;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT false;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ;
   -- One row per user per day. user_id 0 is everyone who isn't signed in
@@ -189,8 +191,8 @@ const numbers = (row) => Object.fromEntries(COUNTERS.map((k) => [k, Number(row?.
 async function userRows(q, id) {
   const r = await q.query(
     `SELECT u.id, u.username, u.is_admin, u.created_at, u.last_seen,
-       (SELECT count(*) FROM owned o WHERE o.user_id = u.id) AS cards,
-       (SELECT COALESCE(SUM(v.value), 0) FROM card_values v JOIN owned o USING (user_id, set_id, card_id)
+       (SELECT COALESCE(SUM(o.qty), 0) FROM owned o WHERE o.user_id = u.id) AS cards,
+       (SELECT COALESCE(SUM(v.value * o.qty), 0) FROM card_values v JOIN owned o USING (user_id, set_id, card_id)
           WHERE v.user_id = u.id) AS value,
        t.*
      FROM users u
@@ -246,15 +248,18 @@ const routes = {
     const user = await currentUser(req);
     if (!user) return { user: null };
     const q = await db();
-    const r = await q.query("SELECT set_id, card_id FROM owned WHERE user_id = $1", [user.id]);
-    const owned = {};
-    for (const row of r.rows) (owned[row.set_id] ||= []).push(row.card_id);
+    const r = await q.query("SELECT set_id, card_id, qty FROM owned WHERE user_id = $1", [user.id]);
+    const owned = {}, counts = {};
+    for (const row of r.rows) {
+      (owned[row.set_id] ||= []).push(row.card_id);
+      if (row.qty > 1) (counts[row.set_id] ||= {})[row.card_id] = row.qty;
+    }
     const v = await q.query("SELECT set_id, card_id, grade, value FROM card_values WHERE user_id = $1", [user.id]);
     const values = {};
     for (const row of v.rows) (values[row.set_id] ||= {})[row.card_id] = [row.grade, Number(row.value)];
     const c = await q.query("SELECT set_id, collecting FROM collecting WHERE user_id = $1", [user.id]);
     const collecting = Object.fromEntries(c.rows.map((row) => [row.set_id, row.collecting]));
-    return { user: user.username, owned, values, collecting, admin: isAdmin(user) };
+    return { user: user.username, owned, counts, values, collecting, admin: isAdmin(user) };
   },
 
   "POST /api/signup": async (req, res) => {
@@ -367,7 +372,7 @@ const routes = {
     const [user] = await userRows(q, id);
     if (!user) throw new HttpError(404, "No such user");
     const sets = await q.query(
-      "SELECT set_id, count(*) AS n FROM owned WHERE user_id = $1 GROUP BY set_id ORDER BY n DESC", [id]);
+      "SELECT set_id, SUM(qty) AS n FROM owned WHERE user_id = $1 GROUP BY set_id ORDER BY n DESC", [id]);
     const days = await q.query(
       `SELECT to_char(day, 'YYYY-MM-DD') AS date, ${COUNTERS.join(", ")} FROM usage_daily
        WHERE user_id = $1 AND day > CURRENT_DATE - 30 ORDER BY day DESC`, [id]);
@@ -388,7 +393,7 @@ const routes = {
     return { id, admin };
   },
 
-  // Changes: { user, ops: [{ set, card, owned } or { set, card, price }] }
+  // Changes: { user, ops: [{ set, card, owned }, { set, card, qty } or { set, card, price }] }
   // price is { grade, value }, or null to clear it. { set, collecting } stars a set
   "POST /api/owned": async (req) => {
     const body = await readJson(req);
@@ -399,8 +404,9 @@ const routes = {
     const ops = body.ops.filter((o) => {
       if (!o || typeof o.set !== "string") return false;
       if (o.collecting !== undefined) return SETS.has(o.set) && typeof o.collecting === "boolean";
-      return validCard(o.set, o.card) &&
-        (o.price === undefined ? typeof o.owned === "boolean" : validPrice(o.price));
+      if (!validCard(o.set, o.card)) return false;
+      if (o.qty !== undefined) return Number.isInteger(o.qty) && o.qty >= 1 && o.qty <= 999;
+      return o.price === undefined ? typeof o.owned === "boolean" : validPrice(o.price);
     });
     const client = await (await db()).connect();
     try {
@@ -411,6 +417,13 @@ const routes = {
             `INSERT INTO collecting (user_id, set_id, collecting) VALUES ($1, $2, $3)
              ON CONFLICT (user_id, set_id) DO UPDATE SET collecting = $3`,
             [user.id, o.set, o.collecting]
+          );
+          continue;
+        }
+        if (o.qty !== undefined) {
+          await client.query(
+            "UPDATE owned SET qty = $4 WHERE user_id = $1 AND set_id = $2 AND card_id = $3",
+            [user.id, o.set, o.card, o.qty]
           );
           continue;
         }
