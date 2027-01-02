@@ -22,6 +22,12 @@ const CARDS = {
   celebration: new Set(ids("celebration30.js")),
 };
 const SETS = new Set(ids("catalog.js")); // also holds era ids, which are harmless
+// The owner: always an admin, and the only one who can make others admins
+const OWNER = String(process.env.ADMIN_USERNAME || "").trim().toLowerCase();
+const isOwner = (username) => !!OWNER && username === OWNER;
+// Claude Haiku 5.5 list price, dollars per million tokens (update with the model in scan.js)
+const TOKEN_PRICE = { input: 0.1, output: 0.5 };
+const COUNTERS = ["seconds", "scans", "tokens_in", "tokens_out", "scan_cost", "tcgdex", "pkmnprices", "pricetracker"];
 const MAX_ROWS = 60000; // per account: more than every card there is
 
 // Other sets' card ids are "<set id>-<number>"
@@ -63,6 +69,22 @@ const SCHEMA = `
     set_id TEXT NOT NULL,
     collecting BOOLEAN NOT NULL,
     PRIMARY KEY (user_id, set_id)
+  );
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT false;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ;
+  -- One row per user per day. user_id 0 is everyone who isn't signed in
+  CREATE TABLE IF NOT EXISTS usage_daily (
+    user_id INTEGER NOT NULL,
+    day DATE NOT NULL DEFAULT CURRENT_DATE,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    scans INTEGER NOT NULL DEFAULT 0,
+    tokens_in INTEGER NOT NULL DEFAULT 0,
+    tokens_out INTEGER NOT NULL DEFAULT 0,
+    scan_cost NUMERIC(12,6) NOT NULL DEFAULT 0,
+    tcgdex INTEGER NOT NULL DEFAULT 0,
+    pkmnprices INTEGER NOT NULL DEFAULT 0,
+    pricetracker INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, day)
   );
 `;
 
@@ -124,6 +146,7 @@ async function startSession(req, res, userId) {
     "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))",
     [sha(token), userId, SESSION_DAYS]
   );
+  await q.query("UPDATE users SET last_seen = now() WHERE id = $1", [userId]);
   res.setHeader("Set-Cookie", cookie(req, token, SESSION_DAYS * 86400));
 }
 
@@ -132,11 +155,67 @@ async function currentUser(req) {
   if (!token) return null;
   const q = await db();
   const r = await q.query(
-    `SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.username, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha(token)]
   );
   return r.rows[0] || null;
+}
+
+// ── Usage ──────────────────────────────────────────────────────
+async function addUsage(userId, amounts) {
+  const names = COUNTERS.filter((k) => amounts[k] > 0);
+  if (!names.length) return;
+  const q = await db();
+  await q.query(
+    `INSERT INTO usage_daily (user_id, ${names.join(", ")})
+     VALUES ($1, ${names.map((_, i) => `$${i + 2}`).join(", ")})
+     ON CONFLICT (user_id, day) DO UPDATE SET ${names.map((k) => `${k} = usage_daily.${k} + EXCLUDED.${k}`).join(", ")}`,
+    [userId, ...names.map((k) => amounts[k])]
+  );
+}
+// Counting must never break the thing being counted
+async function trackPriceCalls(req, calls) {
+  if (!process.env.DATABASE_URL || !calls) return;
+  try { await addUsage((await currentUser(req))?.id || 0, calls); }
+  catch (e) { console.error("usage:", e.message); }
+}
+
+const isAdmin = (user) => !!user && (user.is_admin || isOwner(user.username));
+async function requireAdmin(req) {
+  const user = await currentUser(req);
+  if (!isAdmin(user)) throw new HttpError(403, "Admins only");
+  return user;
+}
+
+const sums = COUNTERS.map((k) => `COALESCE(SUM(${k}), 0) AS ${k}`).join(", ");
+const numbers = (row) => Object.fromEntries(COUNTERS.map((k) => [k, Number(row?.[k] || 0)]));
+
+// Every user with their totals, or just one
+async function userRows(q, id) {
+  const r = await q.query(
+    `SELECT u.id, u.username, u.is_admin, u.created_at, u.last_seen,
+       (SELECT count(*) FROM owned o WHERE o.user_id = u.id) AS cards,
+       (SELECT COALESCE(SUM(v.value), 0) FROM card_values v JOIN owned o USING (user_id, set_id, card_id)
+          WHERE v.user_id = u.id) AS value,
+       t.*
+     FROM users u
+     LEFT JOIN LATERAL (SELECT ${sums} FROM usage_daily d WHERE d.user_id = u.id) t ON true
+     ${id ? "WHERE u.id = $1" : ""}
+     ORDER BY u.last_seen DESC NULLS LAST, u.created_at DESC`,
+    id ? [id] : []
+  );
+  return r.rows.map((u) => ({
+    id: u.id,
+    username: u.username,
+    admin: u.is_admin || isOwner(u.username),
+    owner: isOwner(u.username),
+    joined: u.created_at,
+    seen: u.last_seen,
+    cards: Number(u.cards),
+    value: Number(u.value),
+    ...numbers(u),
+  }));
 }
 
 // ── Requests ───────────────────────────────────────────────────
@@ -181,7 +260,7 @@ const routes = {
     for (const row of v.rows) (values[row.set_id] ||= {})[row.card_id] = [row.grade, Number(row.value)];
     const c = await q.query("SELECT set_id, collecting FROM collecting WHERE user_id = $1", [user.id]);
     const collecting = Object.fromEntries(c.rows.map((row) => [row.set_id, row.collecting]));
-    return { user: user.username, owned, values, collecting };
+    return { user: user.username, owned, values, collecting, admin: isAdmin(user) };
   },
 
   "POST /api/signup": async (req, res) => {
@@ -226,7 +305,76 @@ const routes = {
     const { image } = await readJson(req, MAX_PHOTO_BODY);
     limit(`scan:${user.id}`, 40, 60);
     limit("scan:all", SCANS_PER_DAY, 24 * 60);
-    return scanCard(image);
+    return scanCard(image, (tokens) =>
+      addUsage(user.id, {
+        scans: 1,
+        tokens_in: tokens.input_tokens,
+        tokens_out: tokens.output_tokens,
+        scan_cost: (tokens.input_tokens * TOKEN_PRICE.input + tokens.output_tokens * TOKEN_PRICE.output) / 1e6,
+      }).catch((e) => console.error("usage:", e.message))
+    );
+  },
+
+  // Sent while the app is open: time on screen and price lookups since the last one
+  "POST /api/ping": async (req) => {
+    const body = await readJson(req);
+    const user = await currentUser(req);
+    if (!user || user.username !== body.user) return {};
+    limit(`ping:${user.id}`, 100, 5);
+    const count = (n, max) => Math.min(max, Math.max(0, Math.floor(Number(n) || 0)));
+    await addUsage(user.id, { seconds: count(body.seconds, 90), tcgdex: count(body.tcgdex, 1000) });
+    await (await db()).query("UPDATE users SET last_seen = now() WHERE id = $1", [user.id]);
+    return {};
+  },
+
+  "GET /api/admin/overview": async (req) => {
+    const me = await requireAdmin(req);
+    const q = await db();
+    const users = await userRows(q);
+    const count = async (sql) => Number((await q.query(sql)).rows[0].n);
+    const all = numbers((await q.query(`SELECT ${sums} FROM usage_daily`)).rows[0]);
+    const month = numbers((await q.query(`SELECT ${sums} FROM usage_daily WHERE day > CURRENT_DATE - 30`)).rows[0]);
+    const guests = numbers((await q.query(`SELECT ${sums} FROM usage_daily WHERE user_id = 0`)).rows[0]);
+    return {
+      owner: isOwner(me.username),
+      totals: {
+        users: users.length,
+        newUsers: await count("SELECT count(*) AS n FROM users WHERE created_at > now() - interval '7 days'"),
+        active: await count("SELECT count(*) AS n FROM users WHERE last_seen > now() - interval '7 days'"),
+        cards: users.reduce((n, u) => n + u.cards, 0),
+        value: users.reduce((n, u) => n + u.value, 0),
+      },
+      all, month, guests, users,
+    };
+  },
+
+  "GET /api/admin/user": async (req) => {
+    const me = await requireAdmin(req);
+    const id = Number(new URL(req.url, "http://localhost").searchParams.get("id"));
+    if (!Number.isInteger(id) || id < 1 || id > 2147483647) throw new HttpError(404, "No such user");
+    const q = await db();
+    const [user] = await userRows(q, id);
+    if (!user) throw new HttpError(404, "No such user");
+    const sets = await q.query(
+      "SELECT set_id, count(*) AS n FROM owned WHERE user_id = $1 GROUP BY set_id ORDER BY n DESC", [id]);
+    const days = await q.query(
+      `SELECT to_char(day, 'YYYY-MM-DD') AS date, ${COUNTERS.join(", ")} FROM usage_daily
+       WHERE user_id = $1 AND day > CURRENT_DATE - 30 ORDER BY day DESC`, [id]);
+    return {
+      owner: isOwner(me.username),
+      user,
+      sets: sets.rows.map((s) => ({ set: s.set_id, cards: Number(s.n) })),
+      days: days.rows.map((d) => ({ date: d.date, ...numbers(d) })),
+    };
+  },
+
+  "POST /api/admin/role": async (req) => {
+    const { id, admin } = await readJson(req);
+    const me = await requireAdmin(req);
+    if (!isOwner(me.username)) throw new HttpError(403, "Only the owner can change admins");
+    if (!Number.isInteger(id) || typeof admin !== "boolean") throw new HttpError(400, "Bad request");
+    await (await db()).query("UPDATE users SET is_admin = $2 WHERE id = $1", [id, admin]);
+    return { id, admin };
   },
 
   // Changes: { user, ops: [{ set, card, owned } or { set, card, price }] }
@@ -312,4 +460,4 @@ async function handleApi(req, res, pathname) {
   res.end(JSON.stringify(body));
 }
 
-module.exports = { handleApi };
+module.exports = { handleApi, trackPriceCalls };
