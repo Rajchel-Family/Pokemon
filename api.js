@@ -10,12 +10,21 @@ const SESSION_DAYS = 90;
 const MAX_BODY = 64 * 1024;
 const MAX_OPS = 1000;
 
-// Only real cards can be saved
-const celebrationJs = fs.readFileSync(path.join(__dirname, "celebration30.js"), "utf8");
+// Only real sets and cards can be saved
+const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
+const ids = (file) => [...read(file).matchAll(/"id":"([^"]+)"/g)].map((m) => m[1]);
 const CARDS = {
   base: new Set(Array.from({ length: 102 }, (_, i) => String(i + 1))),
-  celebration: new Set([...celebrationJs.matchAll(/"id":"([^"]+)"/g)].map((m) => m[1])),
+  celebration: new Set(ids("celebration30.js")),
 };
+const SETS = new Set(ids("catalog.js")); // also holds era ids, which are harmless
+const MAX_ROWS = 60000; // per account: more than every card there is
+
+// Other sets' card ids are "<set id>-<number>"
+function validCard(set, card) {
+  if (Object.hasOwn(CARDS, set)) return CARDS[set].has(card);
+  return SETS.has(set) && typeof card === "string" && card.startsWith(`${set}-`) && /^[\w.\-!?%]{1,40}$/.test(card);
+}
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
@@ -43,6 +52,13 @@ const SCHEMA = `
     grade TEXT NOT NULL,
     value NUMERIC(12,2) NOT NULL,
     PRIMARY KEY (user_id, set_id, card_id)
+  );
+  -- Sets the user starred (or un-starred)
+  CREATE TABLE IF NOT EXISTS collecting (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    set_id TEXT NOT NULL,
+    collecting BOOLEAN NOT NULL,
+    PRIMARY KEY (user_id, set_id)
   );
 `;
 
@@ -154,12 +170,14 @@ const routes = {
     if (!user) return { user: null };
     const q = await db();
     const r = await q.query("SELECT set_id, card_id FROM owned WHERE user_id = $1", [user.id]);
-    const owned = { base: [], celebration: [] };
-    for (const row of r.rows) owned[row.set_id]?.push(row.card_id);
+    const owned = {};
+    for (const row of r.rows) (owned[row.set_id] ||= []).push(row.card_id);
     const v = await q.query("SELECT set_id, card_id, grade, value FROM card_values WHERE user_id = $1", [user.id]);
-    const values = { base: {}, celebration: {} };
-    for (const row of v.rows) if (values[row.set_id]) values[row.set_id][row.card_id] = [row.grade, Number(row.value)];
-    return { user: user.username, owned, values };
+    const values = {};
+    for (const row of v.rows) (values[row.set_id] ||= {})[row.card_id] = [row.grade, Number(row.value)];
+    const c = await q.query("SELECT set_id, collecting FROM collecting WHERE user_id = $1", [user.id]);
+    const collecting = Object.fromEntries(c.rows.map((row) => [row.set_id, row.collecting]));
+    return { user: user.username, owned, values, collecting };
   },
 
   "POST /api/signup": async (req, res) => {
@@ -198,19 +216,31 @@ const routes = {
   },
 
   // Changes: { user, ops: [{ set, card, owned } or { set, card, price }] }
-  // price is { grade, value }, or null to clear it
+  // price is { grade, value }, or null to clear it. { set, collecting } stars a set
   "POST /api/owned": async (req) => {
     const body = await readJson(req);
     const user = await currentUser(req);
     // The name check stops one account's unsent changes landing in another
     if (!user || user.username !== body.user) throw new HttpError(401, "Sign in again");
     if (!Array.isArray(body.ops) || body.ops.length > MAX_OPS) throw new HttpError(400, "Bad request");
-    const ops = body.ops.filter((o) => o && Object.hasOwn(CARDS, o.set) && CARDS[o.set].has(o.card) &&
-      (o.price === undefined ? typeof o.owned === "boolean" : validPrice(o.price)));
+    const ops = body.ops.filter((o) => {
+      if (!o || typeof o.set !== "string") return false;
+      if (o.collecting !== undefined) return SETS.has(o.set) && typeof o.collecting === "boolean";
+      return validCard(o.set, o.card) &&
+        (o.price === undefined ? typeof o.owned === "boolean" : validPrice(o.price));
+    });
     const client = await (await db()).connect();
     try {
       await client.query("BEGIN");
       for (const o of ops) {
+        if (o.collecting !== undefined) {
+          await client.query(
+            `INSERT INTO collecting (user_id, set_id, collecting) VALUES ($1, $2, $3)
+             ON CONFLICT (user_id, set_id) DO UPDATE SET collecting = $3`,
+            [user.id, o.set, o.collecting]
+          );
+          continue;
+        }
         if (o.price !== undefined) {
           if (o.price) {
             await client.query(
@@ -233,6 +263,12 @@ const routes = {
           [user.id, o.set, o.card]
         );
       }
+      const total = await client.query(
+        `SELECT (SELECT count(*) FROM owned WHERE user_id = $1) +
+                (SELECT count(*) FROM card_values WHERE user_id = $1) AS n`,
+        [user.id]
+      );
+      if (Number(total.rows[0].n) > MAX_ROWS) throw new HttpError(413, "Collection is too large");
       await client.query("COMMIT");
     } catch (e) {
       await client.query("ROLLBACK").catch(() => {});

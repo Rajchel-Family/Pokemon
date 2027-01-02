@@ -21,7 +21,22 @@
   .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
   .bar>div{height:100%;background:var(--have);width:0;transition:width .25s}
   .top{display:flex;gap:8px;margin-bottom:10px}
-  .sets{flex:1;display:flex;gap:4px;padding:3px;border-radius:11px;background:var(--card)}
+  .top{align-items:center;min-height:34px}
+  .back{flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 0;color:var(--accent);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .star{border:1px solid var(--line);background:var(--card);color:var(--dim);border-radius:10px;font-size:18px;line-height:1;width:38px;height:34px;flex-shrink:0}
+  .star.on{color:var(--accent);border-color:var(--accent)}
+  [hidden]{display:none!important}
+  .list{padding:6px 10px;display:grid;gap:8px}
+  @media (min-width:700px){.list{grid-template-columns:repeat(2,1fr)}}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>a{flex:1;min-width:0;display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;color:var(--text);text-decoration:none}
+  .row a b{display:block;font-size:15px}
+  .row a span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+  .row a i{display:block;height:4px;border-radius:2px;background:var(--line);margin-top:8px;overflow:hidden}
+  .row a i em{display:block;height:100%;background:var(--have)}
+  .row .star{height:44px}
+  .hint{padding:6px 14px;color:var(--dim);font-size:13px}
+  .c .img.none{display:flex;align-items:center;justify-content:center;padding:6px;font-size:11px;color:var(--text);filter:none;opacity:.55}
   .account{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:11px;padding:0 12px;font-size:13px;font-weight:600;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .account[hidden]{display:none}
   .sync{color:var(--need);font-size:12px;margin:8px 0 0}
@@ -33,8 +48,6 @@
   .form button{width:100%;padding:11px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:14px;font-weight:600}
   .form button.primary{background:var(--accent);border-color:var(--accent);color:#111}
   .form .msg{color:var(--need);margin:8px 0 0;min-height:16px}
-  .sets button{flex:1;padding:7px 0;border:0;border-radius:8px;background:none;color:var(--dim);font-size:13px;font-weight:600}
-  .sets button.on{background:var(--line);color:var(--text)}
   .tabs{display:flex;gap:6px;margin-top:10px}
   .tabs button{flex:1;padding:9px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--dim);font-size:14px;font-weight:600}
   .tabs button.on{background:var(--accent);color:#111;border-color:var(--accent)}
@@ -97,14 +110,12 @@
 <body>
 <header>
   <div class="top">
-    <div class="sets" id="sets">
-      <button data-s="base">Base Set</button>
-      <button data-s="celebration">30th Celebration</button>
-    </div>
+    <button class="back" id="back"></button>
     <button class="account" id="account" hidden></button>
+    <button class="star" id="star" aria-label="Collecting this set">★</button>
   </div>
   <h1><span id="title"></span> <small id="count"></small></h1>
-  <div class="bar"><div id="fill"></div></div>
+  <div class="bar" id="bar"><div id="fill"></div></div>
   <div class="value"><span>Collection value<b id="value"></b></span><span id="value-note"></span></div>
   <div class="tabs" id="tabs">
     <button data-f="all" class="on">All</button>
@@ -119,11 +130,12 @@
   <div id="sheet-body"></div>
 </div>
 <main id="main"></main>
-<footer>
+<footer id="footer">
   <button id="exp">Copy need-list</button>
   <button id="rst">Reset</button>
 </footer>
 <script src="celebration30.js"></script>
+<script src="catalog.js"></script>
 <script src="account.js"></script>
 <script>
 const NAMES="Alakazam,Blastoise,Chansey,Charizard,Clefairy,Gyarados,Hitmonchan,Machamp,Magneton,Mewtwo,Nidoking,Ninetales,Poliwrath,Raichu,Venusaur,Zapdos,Beedrill,Dragonair,Dugtrio,Electabuzz,Electrode,Pidgeotto,Arcanine,Charmeleon,Dewgong,Dratini,Farfetch'd,Growlithe,Haunter,Ivysaur,Jynx,Kadabra,Kakuna,Machoke,Magikarp,Magmar,Nidorino,Poliwhirl,Porygon,Raticate,Seel,Wartortle,Abra,Bulbasaur,Caterpie,Charmander,Diglett,Doduo,Drowzee,Gastly,Koffing,Machop,Magnemite,Metapod,Nidoran ♂,Onix,Pidgey,Pikachu,Poliwag,Ponyta,Rattata,Sandshrew,Squirtle,Starmie,Staryu,Tangela,Voltorb,Vulpix,Weedle,Clefairy Doll,Computer Search,Devolution Spray,Impostor Professor Oak,Item Finder,Lass,Pokémon Breeder,Pokémon Trader,Scoop Up,Super Energy Removal,Defender,Energy Retrieval,Full Heal,Maintenance,PlusPower,Pokémon Center,Pokémon Flute,Pokédex,Professor Oak,Revive,Super Potion,Bill,Energy Removal,Gust of Wind,Potion,Switch,Double Colorless Energy,Fighting Energy,Fire Energy,Grass Energy,Lightning Energy,Psychic Energy,Water Energy".split(",");
@@ -132,61 +144,132 @@ const BASE_CARDS=NAMES.map((n,i)=>{const num=i+1;return {
   group:num<=69?"Pokémon":num<=95?"Trainer":"Energy",
   img:`https://images.pokemontcg.io/base1/${num}.png`
 }});
-const SETS={
-  base:{title:"Base Set",key:"basesetOwned",cards:BASE_CARDS},
-  celebration:{title:"30th Celebration",subtitle:"Mega Evolutions",key:"celebration30Owned",cards:CELEBRATION30}
-};
-const SET_KEY="activeSet";
-let setId="base";
-try{const s=localStorage.getItem(SET_KEY);if(SETS[s])setId=s}catch(e){}
-let set,cards,byId,owned,values;
+// Every set by id, with its era
+const ALL_SETS=new Map(CATALOG.flatMap(era=>era.sets.map(s=>[s.id,{...s,era,title:s.name,key:storeKey(s.id)}])));
+function storeKey(id){return id==="base"?"basesetOwned":id==="celebration"?"celebration30Owned":`set:${id}`}
+ALL_SETS.get("celebration").subtitle="Mega Evolutions";
+let view="home",viewEra=null;
+let setId=null,set=null,cards=[],byId=new Map(),owned=new Set(),values={};
 let filter="all";
 const save=()=>{try{localStorage.setItem(Account.storageKey(set.key),JSON.stringify([...owned]))}catch(e){}};
 const main=document.getElementById("main");
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>`&#${ch.charCodeAt(0)};`);
 
-function loadSet(id){
-  setId=id;set=SETS[id];cards=set.cards;
-  byId=new Map(cards.map(c=>[String(c.id),c]));
-  readOwned();
-  try{localStorage.setItem(SET_KEY,id)}catch(e){}
-  document.getElementById("title").textContent=set.title;
-  document.querySelectorAll("#sets button").forEach(b=>b.classList.toggle("on",b.dataset.s===id));
-  render();
+// ── Card lists ─────────────────────────────────────────────────
+// Base Set and 30th Celebration are built in; other sets are downloaded and kept
+const loaded=new Map([["base",BASE_CARDS],["celebration",CELEBRATION30]]);
+const WEEK=7*24*3600*1000;
+async function fetchCards(id){
+  if(loaded.has(id))return loaded.get(id);
+  let cached=null;
+  try{cached=JSON.parse(localStorage.getItem(`cards:${id}`))}catch(e){}
+  let list=cached&&Date.now()-cached.at<WEEK?cached.cards:null;
+  if(!list){
+    try{
+      const r=await fetch(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(id)}`);
+      if(!r.ok)throw new Error(r.status);
+      const d=await r.json();
+      const official=d.cardCount?.official||0;
+      list=d.cards.map(c=>{
+        const num=/^\d+$/.test(c.localId)?Number(c.localId):null;
+        return {
+          id:c.id,n:c.name,
+          label:num&&official?`${num}/${official}`:String(c.localId),
+          group:num&&official&&num>official?"Secret Rares":"Cards",
+          img:c.image?`${c.image}/low.webp`:""
+        };
+      });
+      try{localStorage.setItem(`cards:${id}`,JSON.stringify({at:Date.now(),cards:list}))}catch(e){}
+    }catch(e){
+      if(!cached)throw e;
+      list=cached.cards; // offline: an old copy is better than nothing
+    }
+  }
+  loaded.set(id,list);
+  return list;
 }
 
+// ── Saved data ─────────────────────────────────────────────────
 function stored(key,fallback){
   try{return JSON.parse(localStorage.getItem(Account.storageKey(key)))??fallback}catch(e){return fallback}
 }
+const ownedIn=s=>s===set?owned:new Set(stored(s.key,[]));
+const valuesIn=s=>s===set?values:stored(`${s.key}Values`,{});
 function readOwned(){
+  if(!set)return;
   owned=new Set(stored(set.key,[]));
   values=stored(`${set.key}Values`,{}); // card id -> [price option, dollars]
 }
 const saveValues=()=>{try{localStorage.setItem(Account.storageKey(`${set.key}Values`),JSON.stringify(values))}catch(e){}};
 
+// A set is in My Sets if starred, or (until you choose) if you own cards in it
+const isCollecting=id=>stored("collecting",{})[id]??ownedIn(ALL_SETS.get(id)).size>0;
+function toggleCollecting(id){
+  const on=!isCollecting(id);
+  const picks=stored("collecting",{});
+  picks[id]=on;
+  try{localStorage.setItem(Account.storageKey("collecting"),JSON.stringify(picks))}catch(e){}
+  Account.recordCollecting(id,on);
+  Account.push();
+  render();
+}
+
 // Only cards marked as owned count towards the value
 function collectionValue(s){
-  const have=s===set?owned:new Set(stored(s.key,[]));
-  const prices=s===set?values:stored(`${s.key}Values`,{});
+  const have=ownedIn(s),prices=valuesIn(s);
   let total=0,priced=0;
   for(const id of have){const p=prices[id];if(p){total+=p[1];priced++}}
   return {total,priced,count:have.size};
 }
+const allValue=()=>[...ALL_SETS.values()].reduce((sum,s)=>sum+collectionValue(s).total,0);
 function showValue(){
+  if(view!=="set"){
+    $("value").textContent=fmt(allValue());
+    $("value-note").textContent="All sets";
+    return;
+  }
   const here=collectionValue(set);
-  const all=Object.values(SETS).reduce((sum,s)=>sum+collectionValue(s).total,0);
-  document.getElementById("value").textContent=fmt(here.total);
+  $("value").textContent=fmt(here.total);
   const missing=here.count-here.priced;
-  document.getElementById("value-note").textContent=
-    `Both sets ${fmt(all)}`+(missing?` · ${missing} owned not priced`:"");
+  $("value-note").textContent=`All sets ${fmt(allValue())}`+(missing?` · ${missing} owned not priced`:"");
 }
 
 function progress(){
-  document.getElementById("count").textContent=`${owned.size} / ${cards.length}`;
-  document.getElementById("fill").style.width=owned.size/cards.length*100+"%";
+  $("count").textContent=`${owned.size} / ${cards.length}`;
+  $("fill").style.width=(cards.length?owned.size/cards.length*100:0)+"%";
   showValue();
 }
 
-function render(){
+// ── Pages ──────────────────────────────────────────────────────
+const year=d=>d.slice(0,4);
+const monthYear=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",year:"numeric"});
+const heading=text=>`<div class="group">${text}</div>`;
+const starButton=id=>`<button class="star${isCollecting(id)?" on":""}" data-star="${id}" aria-pressed="${isCollecting(id)}" aria-label="Collecting ${esc(ALL_SETS.get(id).name)}">★</button>`;
+
+function setRow(s){
+  const have=ownedIn(s).size;
+  return `<div class="row"><a href="#/set/${encodeURIComponent(s.id)}">
+    <b>${esc(s.name)}</b><span>${monthYear(s.date)} · ${have} / ${s.total} cards</span>
+    <i><em style="width:${Math.min(100,have/s.total*100)}%"></em></i>
+  </a>${starButton(s.id)}</div>`;
+}
+function eraRow(era){
+  const first=year(era.sets[0].date),last=year(era.sets.at(-1).date);
+  return `<div class="row"><a href="#/era/${encodeURIComponent(era.id)}">
+    <b>${esc(era.name)}</b><span>${first===last?first:`${first}–${last}`} · ${era.sets.length} set${era.sets.length>1?"s":""}</span>
+  </a></div>`;
+}
+function renderHome(){
+  const mine=[...ALL_SETS.values()].filter(s=>isCollecting(s.id)).sort((a,b)=>a.date.localeCompare(b.date));
+  main.innerHTML=heading("My Sets")+
+    (mine.length?`<div class="list">${mine.map(setRow).join("")}</div>`
+      :`<p class="hint">Tap ★ on a set to keep it here.</p>`)+
+    heading("Eras")+`<div class="list">${CATALOG.filter(e=>!e.other).map(eraRow).join("")}</div>`+
+    heading("Other collections")+`<div class="list">${CATALOG.filter(e=>e.other).map(eraRow).join("")}</div>`;
+}
+
+function renderCards(){
   main.innerHTML="";
   let shown=0;
   for(const g of new Set(cards.map(c=>c.group))){
@@ -199,19 +282,63 @@ function render(){
       const el=document.createElement("button");
       el.className="c"+(owned.has(c.id)?" have":"");
       el.dataset.id=c.id;
-      el.innerHTML=`<div class="img" style="background-image:url(${c.img})"></div>`+
+      el.innerHTML=(c.img?`<div class="img" style="background-image:url(${esc(c.img)})"></div>`:`<div class="img none">${esc(c.n)}</div>`)+
         (c.holo?`<span class="holo">HOLO</span>`:"")+
         `<span class="tick">${owned.has(c.id)?"✓":"✗"}</span>`+
-        `<div class="meta"><b>${c.label} <span class="phint">$</span></b><span>${c.n}</span></div>`;
+        `<div class="meta"><b>${esc(c.label)} <span class="phint">$</span></b><span>${esc(c.n)}</span></div>`;
       grid.append(el);
     }
     main.append(grid);
   }
-  if(!shown)main.innerHTML=`<div class="empty">${filter==="need"?"You have them all! 🎉":"Nothing here yet."}</div>`;
-  progress();
+  if(!shown)main.innerHTML=`<div class="empty">${filter==="need"&&cards.length?"You have them all! 🎉":"Nothing here yet."}</div>`;
 }
 
+function render(){
+  const onSet=view==="set";
+  $("back").textContent=view==="home"?"":onSet?`‹ ${set.era.name}`:"‹ All eras";
+  $("back").disabled=view==="home";
+  $("title").textContent=onSet?set.title:view==="era"?viewEra.name:"My Collection";
+  for(const id of ["count","bar","tabs","footer","star"])$(id).hidden=!onSet;
+  if(view==="home"){renderHome();showValue();return}
+  if(view==="era"){main.innerHTML=`<div class="list">${viewEra.sets.map(s=>setRow(ALL_SETS.get(s.id))).join("")}</div>`;showValue();return}
+  $("star").classList.toggle("on",isCollecting(setId));
+  $("star").setAttribute("aria-pressed",isCollecting(setId));
+  renderCards();progress();
+}
+
+// ── Routing: #/  #/era/<id>  #/set/<id> ────────────────────────
+let routeRequest=0;
+async function route(){
+  const request=++routeRequest;
+  const [,kind,raw]=location.hash.split("/");
+  const id=raw?decodeURIComponent(raw):"";
+  closeSheet();
+  window.scrollTo(0,0);
+  const era=kind==="era"&&CATALOG.find(e=>e.id===id);
+  const next=kind==="set"&&ALL_SETS.get(id);
+  set=null;setId=null;cards=[];byId=new Map();owned=new Set();values={};
+  if(!next){view=era?"era":"home";viewEra=era||null;render();return}
+  view="set";set=next;setId=id;
+  filter="all";
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.f===filter));
+  readOwned();
+  render();
+  main.innerHTML=`<div class="empty">Loading cards…</div>`;
+  try{
+    const list=await fetchCards(id);
+    if(request!==routeRequest)return;
+    cards=list;byId=new Map(cards.map(c=>[String(c.id),c]));
+    render();
+  }catch(e){
+    if(request===routeRequest)main.innerHTML=`<div class="empty">Couldn't load this set. Check your connection and try again.</div>`;
+  }
+}
+$("back").onclick=()=>{location.hash=view==="set"?`#/era/${encodeURIComponent(set.era.id)}`:"#/"};
+$("star").onclick=()=>toggleCollecting(setId);
+
 main.addEventListener("click",e=>{
+  const star=e.target.closest("[data-star]");
+  if(star){toggleCollecting(star.dataset.star);return}
   const el=e.target.closest(".c");if(!el)return;
   const c=byId.get(el.dataset.id);
   if(e.target.closest(".meta")){openPricing(c.id);return;}
@@ -224,11 +351,8 @@ main.addEventListener("click",e=>{
     el.querySelector(".tick").textContent=owned.has(c.id)?"✓":"✗";
     progress();
     if(navigator.vibrate)navigator.vibrate(8);
+    $("star").classList.toggle("on",isCollecting(setId));
   }else render();
-});
-document.getElementById("sets").addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b||b.dataset.s===setId)return;
-  loadSet(b.dataset.s);window.scrollTo(0,0);
 });
 document.getElementById("tabs").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -237,7 +361,7 @@ document.getElementById("tabs").addEventListener("click",e=>{
   render();window.scrollTo(0,0);
 });
 document.getElementById("exp").onclick=async()=>{
-  const t=cards.filter(c=>!owned.has(c.id)).map(c=>`${set===SETS.base?c.id:c.label} ${c.n}`).join("\n");
+  const t=cards.filter(c=>!owned.has(c.id)).map(c=>`${setId==="base"?c.id:c.label} ${c.n}`).join("\n");
   try{await navigator.clipboard.writeText(`${set.title} cards needed:\n`+t);alert("Need-list copied")}catch(e){prompt("Copy:",t)}
 };
 document.getElementById("rst").onclick=()=>{
@@ -300,15 +424,15 @@ document.getElementById("sheet-body").addEventListener("click",e=>{
 
 function sheetHead(c,line,badge){
   return `<div class="sheet-head">
-      <div class="sheet-img" style="background-image:url(${c.img})"></div>
+      <div class="sheet-img" style="background-image:url(${esc(c.img)})"></div>
       <div class="sheet-info">
-        <h2>${c.n}</h2>
+        <h2>${esc(c.n)}</h2>
         <p>${line}</p>
         ${badge?`<span class="sheet-badge">${badge}</span>`:""}
       </div>
     </div>`;
 }
-const reloadButton=id=>`<button class="sheet-reload" onclick="openPricing(${typeof id==="string"?`'${id}'`:id},true)">↻ Refresh prices</button>`;
+const reloadButton=()=>`<button class="sheet-reload" onclick="openPricing(sheetCard.id,true)">↻ Refresh prices</button>`;
 
 // Base Set: raw and PSA prices from the Netlify function
 function baseSheet(c,d){
@@ -331,32 +455,33 @@ function baseSheet(c,d){
         ${priceCell("PSA 7","psa7",psa?.psa7??null,true)}${priceCell("PSA 6","psa6",psa?.psa6??null,true)}
       </div>
     </div>
-    <div class="pick-note" id="pick-note"></div>`+reloadButton(c.id);
+    <div class="pick-note" id="pick-note"></div>`+reloadButton();
 }
 
-// 30th Celebration: TCGPlayer prices via TCGdex (no key needed, no graded prices)
-function celebrationSheet(c,d){
-  return sheetHead(c,`${c.label} · ${set.subtitle} ${set.title}`,c.rarity)+`
+// Other sets: TCGPlayer prices via TCGdex (no key needed, no graded prices)
+function tcgdexSheet(c,d){
+  return sheetHead(c,`${esc(c.label)} · ${esc([set.subtitle,set.title].filter(Boolean).join(" "))}`,c.rarity)+`
     <div class="sheet-section">
       <h3>Raw Prices (TCGPlayer)</h3>
       <div class="price-row">
         ${priceCell("Market","market",d.market)}${priceCell("Low","low",d.low)}${priceCell("Mid","mid",d.mid)}
       </div>
     </div>
-    <div class="pick-note" id="pick-note"></div>`+reloadButton(c.id);
+    <div class="pick-note" id="pick-note"></div>`+reloadButton();
 }
 
 async function fetchPrices(c){
-  if(set===SETS.base){
+  if(setId==="base"){
     const r=await fetch(`/.netlify/functions/card-prices?num=${c.id}`);
     if(!r.ok)throw new Error(r.status);
     const d=await r.json();
     return {prices:d.prices,psa:d.psa||{}};
   }
-  const r=await fetch(`https://api.tcgdex.net/v2/en/cards/${c.id}`);
+  // A few ids already contain URL escapes (Unown "?")
+  const r=await fetch(`https://api.tcgdex.net/v2/en/cards/${c.id.includes("%")?c.id:encodeURIComponent(c.id)}`);
   if(!r.ok)throw new Error(r.status);
   const t=(await r.json()).pricing?.tcgplayer||{};
-  const v=t.holofoil||t.normal||{};
+  const v=t.holofoil||t.normal||Object.values(t).find(x=>typeof x?.marketPrice==="number")||{};
   const num=x=>typeof x==="number"?x:null;
   return {market:num(v.marketPrice),low:num(v.lowPrice),mid:num(v.midPrice)};
 }
@@ -369,11 +494,11 @@ async function openPricing(id,force){
   const request=++sheetRequest;
   const c=byId.get(String(id));
   sheetCard=c;
-  const draw=set===SETS.base?baseSheet:celebrationSheet;
+  const draw=setId==="base"?baseSheet:tcgdexSheet;
   const cacheKey=`${setId}:${id}`;
   const hit=priceCache[cacheKey];
   // Base Set results without PSA data are refetched, as before
-  if(!force&&hit&&(set!==SETS.base||Object.keys(hit.psa).length>0)){showPrices(draw(c,hit));return;}
+  if(!force&&hit&&(setId!=="base"||Object.keys(hit.psa).length>0)){showPrices(draw(c,hit));return;}
   sheetBody.innerHTML=`<div class="sheet-loading">Loading prices…</div>`;
   try{
     const d=await fetchPrices(c);
@@ -435,12 +560,15 @@ function openAccount(){
   };
 }
 
-loadSet(setId);
+window.addEventListener("hashchange",route);
+route();
 Account.start(()=>{
   accountButton.hidden=!Account.available;
   accountButton.textContent=Account.user||"Sign in";
-  document.getElementById("sync").textContent=Account.status;
-  readOwned();render();
+  $("sync").textContent=Account.status;
+  readOwned();
+  // Leave the "loading" or error message alone until the cards arrive
+  if(view!=="set"||cards.length)render();
 });
 </script>
 </body>

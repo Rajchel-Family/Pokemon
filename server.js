@@ -10,6 +10,7 @@ const FILES = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/index.html": ["index.html", "text/html; charset=utf-8"],
   "/celebration30.js": ["celebration30.js", "text/javascript; charset=utf-8"],
+  "/catalog.js": ["catalog.js", "text/javascript; charset=utf-8"],
   "/account.js": ["account.js", "text/javascript; charset=utf-8"],
   "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"],
   "/icon-512.png": ["icon-512.png", "image/png"],
