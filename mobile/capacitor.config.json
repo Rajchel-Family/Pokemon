@@ -1,0 +1,9 @@
+{
+  "appId": "com.thruthepages.app",
+  "appName": "ThruThePages",
+  "webDir": "www",
+  "backgroundColor": "#0a0c11",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
