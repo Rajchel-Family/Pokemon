@@ -63,7 +63,22 @@
   #value-note{text-align:right;padding-bottom:5px}
 
   /* Filter tabs */
-  .toolbar{position:sticky;top:var(--nav);z-index:5;padding:10px 16px;background:var(--bg)}
+  .toolbar{position:sticky;top:var(--nav);z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:var(--bg)}
+  .toolbar .tabs{flex:1}
+  .condition{display:flex;align-items:center;gap:4px;color:var(--dim);font-size:12px;font-weight:600;white-space:nowrap}
+  .condition select{width:96px;height:38px;padding:0 2px;border-radius:12px;border:1px solid var(--line);background:var(--sheet);color:var(--text);font:inherit}
+  #bulk-note{width:100%;margin:0;color:var(--dim);font-size:12px;text-align:right}
+  #bulk-note:empty{display:none}
+  #bulk-note button{margin-left:8px;border:0;background:none;color:var(--accent);font:inherit;font-weight:700;padding:0}
+  /* Tighter on phones so everything stays on one line */
+  @media (max-width:559px){
+    .tabs button{flex:1 0 auto;padding:8px 6px;font-size:12px}
+    .color-toggle{font-size:12px}
+    .condition{font-size:11px}
+  }
+  @media (min-width:560px){.toolbar{gap:10px;padding:10px 16px}.condition select{width:160px}}
+  .color-toggle{flex-shrink:0;padding:0 7px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--dim);font-size:13px;font-weight:600;white-space:nowrap}
+  .color-toggle.on{background:linear-gradient(90deg,#ffd76a,#6ee7b7,#a78bfa);border-color:transparent;color:#0a0c11}
   .tabs{display:flex;gap:2px;max-width:420px;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
   .tabs button{flex:1;padding:8px 0;border:0;border-radius:9px;background:none;color:var(--dim);font-size:13px;font-weight:600;transition:background .15s,color .15s}
   .tabs button.on{background:rgba(255,255,255,.13);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.35)}
@@ -97,19 +112,48 @@
   @media (min-width:1040px){.grid{grid-template-columns:repeat(7,1fr)}}
   .c{position:relative;display:flex;flex-direction:column;min-width:0;padding:0;overflow:hidden;color:var(--text);text-align:left;border-radius:14px;border:1px solid var(--line);background:var(--card);transition:transform .15s,border-color .2s,box-shadow .2s}
   .c:active{transform:scale(.97)}
+  .c .open{display:block;width:100%;padding:0;border:0;background:none;color:inherit}
   .c.have{border-color:rgba(52,211,153,.65);box-shadow:0 6px 22px rgba(52,211,153,.16)}
   .c .img{width:100%;aspect-ratio:5/7;margin:0;background:#0f1218 center/contain no-repeat;filter:grayscale(.9) brightness(.5);transition:filter .25s}
-  .c.have .img{filter:none}
+  .c.have .img,.full-color .c .img{filter:none}
+  .full-color .c .img.none{opacity:1}
   .c .img.none{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:12px;color:var(--text);opacity:.5}
   .c.have .img.none{opacity:1}
   .c .meta{cursor:pointer;padding:7px 9px 8px;font-size:11px;line-height:1.3;border-top:1px solid var(--line)}
   .c .meta b{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:10px;font-weight:600;font-variant-numeric:tabular-nums}
   .c .meta .phint{width:18px;height:18px;border-radius:50%;background:rgba(255,203,5,.15);color:var(--accent);font-size:10px;font-weight:800;line-height:18px;text-align:center}
   .c .meta span:last-child{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .c .tick{position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.45);color:transparent;font-size:0;line-height:18px;font-weight:800;text-align:center}
-  .c.have .tick{border-color:var(--have);background:var(--have);color:#052e1c;font-size:12px}
+  .c .tick{position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.45);color:transparent;font-size:0;line-height:26px;font-weight:800;text-align:center}
+  .c.have .tick{border-color:var(--have);background:var(--have);color:#052e1c;font-size:15px}
   .holo{position:absolute;top:8px;left:8px;padding:2px 6px;border-radius:99px;background:rgba(0,0,0,.65);color:var(--accent);font-size:8px;font-weight:800;letter-spacing:.08em}
   .empty{padding:56px 24px;text-align:center;color:var(--dim);font-size:14px}
+
+  /* Card details */
+  .detail{display:flex;flex-direction:column;gap:18px;padding:12px 16px 0}
+  .art img,.noart{display:block;width:100%;max-width:340px;margin:0 auto;border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+  .noart{aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--dim);font-size:14px}
+  .info{min-width:0}
+  .info h2{margin:0 0 12px;font-size:28px;font-weight:800;letter-spacing:-.02em}
+  .do{display:flex;gap:8px;margin-bottom:16px}
+  .do button,.step button{padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:14px;font-weight:700}
+  .do button{flex:1}
+  .do .own.on{background:var(--have);border-color:var(--have);color:#052e1c}
+  .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 12px}
+  .facts div{padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);min-width:0}
+  .facts dt{color:var(--dim);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  .facts dd{margin:3px 0 0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+  .move{padding:12px 0;border-top:1px solid var(--line)}
+  .move h3{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:15px}
+  .move h3 span{color:var(--dim);font-size:12px;font-weight:600;text-align:right}
+  .move p,.flavor,.wait{margin:6px 0 0;color:var(--dim);font-size:13px;line-height:1.5}
+  .flavor{font-style:italic;padding-top:12px;border-top:1px solid var(--line)}
+  .step{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px;color:var(--dim);font-size:12px}
+  .step button:disabled{opacity:.3}
+  @media (min-width:760px){
+    .detail{flex-direction:row;align-items:flex-start;gap:32px}
+    .art{flex:0 0 340px}
+    .info{flex:1}
+  }
 
   footer{display:flex;justify-content:center;gap:10px;padding:8px 16px calc(28px + env(safe-area-inset-bottom))}
   footer button{background:var(--card);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600}
@@ -281,6 +325,9 @@
     <button data-f="need">Need</button>
     <button data-f="have">Have</button>
   </div>
+  <button class="color-toggle" id="color" aria-pressed="false">Full color</button>
+  <label class="condition">Condition: <select id="condition"></select></label>
+  <p id="bulk-note" aria-live="polite"></p>
 </div>
 <div class="overlay" id="overlay"></div>
 <div class="sheet" id="sheet">
@@ -584,12 +631,14 @@ function renderCards(){
     const h=document.createElement("div");h.className="group";h.textContent=g;main.append(h);
     const grid=document.createElement("div");grid.className="grid";
     for(const c of list){
-      const el=document.createElement("button");
+      const el=document.createElement("div");
       el.className="c"+(owned.has(c.id)?" have":"");
       el.dataset.id=c.id;
-      el.innerHTML=(c.img?`<div class="img" style="background-image:url(${esc(c.img)})"></div>`:`<div class="img none">${esc(c.n)}</div>`)+
+      el.innerHTML=`<button class="open" aria-label="Details for ${esc(c.n)}">`+
+        (c.img?`<div class="img" style="background-image:url(${esc(c.img)})"></div>`:`<div class="img none">${esc(c.n)}</div>`)+
+        `</button>`+
         (c.holo?`<span class="holo">HOLO</span>`:"")+
-        `<span class="tick">${owned.has(c.id)?"✓":"✗"}</span>`+
+        `<button class="tick" aria-pressed="${owned.has(c.id)}" aria-label="Own ${esc(c.n)}">${owned.has(c.id)?"✓":"✗"}</button>`+
         `<div class="meta"><b>${esc(c.label)} <span class="phint">$</span></b><span>${esc(c.n)}</span></div>`;
       grid.append(el);
     }
@@ -598,47 +647,119 @@ function renderCards(){
   if(!shown)main.innerHTML=`<div class="empty">${filter==="need"&&cards.length?"You have them all! 🎉":"Nothing here yet."}</div>`;
 }
 
+const cardHash=id=>`#/card/${encodeURIComponent(setId)}/${encodeURIComponent(id)}`;
+const bigImage=src=>src
+  .replace("/low.webp","/high.webp")
+  .replace(/(images\.pokemontcg\.io\/base1\/\d+)\.png$/,"$1_hires.png");
+// The extra facts come from TCGdex; each card is fetched once per visit
+const details=new Map();
+async function fetchDetails(c){
+  const id=setId==="base"?`base1-${c.id}`:String(c.id);
+  if(details.has(id))return details.get(id);
+  const r=await fetch(`https://api.tcgdex.net/v2/en/cards/${id.includes("%")?id:encodeURIComponent(id)}`);
+  if(!r.ok)throw new Error(r.status);
+  const d=await r.json();
+  details.set(id,d);
+  return d;
+}
+function factsHtml(c,d){
+  const rows=[
+    ["Set",[set.subtitle,set.title].filter(Boolean).join(" ")],["Number",c.label],
+    ["Rarity",(d.rarity!=="None"&&d.rarity)||c.rarity||(c.holo?"Holo Rare":"")],["Released",monthYear(set.date)],
+    ["Kind",[d.category,d.trainerType||d.energyType].filter(Boolean).join(" · ")],
+    ["Type",d.types?.join(", ")],["HP",d.hp],["Stage",d.stage],["Evolves from",d.evolveFrom],
+    ["Weakness",d.weaknesses?.map(w=>`${w.type} ${w.value||""}`).join(", ")],
+    ["Resistance",d.resistances?.map(w=>`${w.type} ${w.value||""}`).join(", ")],
+    ["Retreat cost",d.retreat],["Illustrator",d.illustrator]
+  ].filter(r=>r[1]!=null&&r[1]!=="");
+  const moves=[
+    ...(d.abilities||[]).map(a=>({head:a.name,tag:a.type||"Ability",text:a.effect})),
+    ...(d.attacks||[]).map(a=>({head:a.name,tag:[a.cost?.join(" "),a.damage].filter(x=>x!=null&&x!=="").join(" · "),text:a.effect}))
+  ];
+  if(d.effect)moves.push({head:"Card text",text:d.effect});
+  return `<dl class="facts">${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`+
+    moves.map(m=>`<div class="move"><h3>${esc(m.head||"")}${m.tag?`<span>${esc(m.tag)}</span>`:""}</h3>${m.text?`<p>${esc(m.text)}</p>`:""}</div>`).join("")+
+    (d.description?`<p class="flavor">${esc(d.description)}</p>`:"");
+}
+function renderCard(){
+  const c=byId.get(cardId);
+  if(!c){main.innerHTML=`<div class="empty">That card isn't in this set.</div>`;return}
+  const i=cards.indexOf(c),have=owned.has(c.id),pick=values[c.id];
+  main.innerHTML=`<div class="detail" data-id="${esc(c.id)}">
+    <div class="art">${c.img?`<img src="${esc(bigImage(c.img))}" alt="${esc(c.n)}">`:`<div class="noart">No picture yet</div>`}</div>
+    <div class="info">
+      <h2>${esc(c.n)}</h2>
+      <div class="do">
+        <button class="own${have?" on":""}" data-own aria-pressed="${have}">${have?"✓ In my collection":"Mark as owned"}</button>
+        <button data-prices>${pick?`${LABELS[pick[0]]} · ${fmt(pick[1])}`:"Prices"}</button>
+      </div>
+      <div class="more"><p class="wait">Loading details…</p></div>
+      <div class="step">
+        <button data-step="-1"${i>0?"":" disabled"}>‹ Previous</button>
+        <span>${i+1} of ${cards.length}</span>
+        <button data-step="1"${i<cards.length-1?"":" disabled"}>Next ›</button>
+      </div>
+    </div>
+  </div>`;
+  // If the big picture is missing, use the one from the card list
+  const img=main.querySelector(".art img");
+  if(img)img.onerror=()=>{img.onerror=null;img.src=c.img};
+  const box=main.querySelector(".more");
+  const fill=d=>{if(box.isConnected)box.innerHTML=factsHtml(c,d)};
+  const known=details.get(setId==="base"?`base1-${c.id}`:String(c.id));
+  if(known){fill(known);return}
+  fetchDetails(c).then(fill,()=>{
+    if(!box.isConnected)return;
+    box.innerHTML=factsHtml(c,{})+`<p class="wait">More details aren't available right now.</p>`;
+  });
+}
+
 function render(){
+  const onCard=view==="card";
   const onSet=view==="set";
   const home=view==="home";
   const onTimeline=home||view==="era";
   document.body.classList.toggle("home",onTimeline);
   $("back").classList.toggle("off",home);
   $("back").disabled=home;
-  $("back").setAttribute("aria-label",`Back to ${onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
+  $("back").setAttribute("aria-label",`Back to ${onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
   $("top").classList.toggle("with-star",onSet);
   const who=Account.user;
   $("account").innerHTML=who?esc(who[0]):PERSON;
   $("account").classList.toggle("in",!!who);
   $("account").setAttribute("aria-label",who?`Profile: ${who}`:"Profile");
   $("account").hidden=view==="profile";
-  $("head").hidden=onTimeline;
+  $("head").hidden=onTimeline||onCard;
   if(view==="profile")setTitle(`<b>My Collection</b>`);
-  else if(onSet)setTitle(brand(set,"b"));
+  else if(onSet||onCard)setTitle(brand(set,"b"));
   for(const id of ["count","bar","toolbar","footer","star"])$(id).hidden=!onSet;
   if(home){renderHome();return}
   if(view==="profile"){renderProfile();showValue();return}
   if(view==="era"){renderEra();return}
+  if(onCard){if(cards.length)renderCard();return}
   $("star").classList.toggle("on",isCollecting(setId));
   $("star").setAttribute("aria-pressed",isCollecting(setId));
-  renderCards();progress();
+  renderCards();progress();showBulk();
 }
 
-// ── Routing: #/  #/era/<id>  #/set/<id>  #/profile ─────────────
-let routeRequest=0,fromProfile=false;
+// ── Routing: #/  #/era/<id>  #/set/<id>  #/card/<set>/<id>  #/profile ─────────────
+let routeRequest=0,fromProfile=false,cardId="",leftAt=null; // leftAt: where you were in a set
 async function route(){
   const request=++routeRequest;
-  const [,kind,raw]=location.hash.split("/");
+  const [,kind,raw,rawCard]=location.hash.split("/");
   const id=raw?decodeURIComponent(raw):"";
   closeSheet();
+  if(view==="set")leftAt={set:setId,y:window.scrollY};
+  const wasCard=view==="card"&&setId===id;
   window.scrollTo(0,0);
   const era=kind==="era"&&CATALOG.find(e=>e.id===id);
-  const next=kind==="set"&&ALL_SETS.get(id);
+  const next=(kind==="set"||kind==="card")&&ALL_SETS.get(id);
   set=null;setId=null;cards=[];byId=new Map();owned=new Set();values={};
   if(!next){view=era?"era":kind==="profile"?"profile":"home";viewEra=era||null;render();return}
-  fromProfile=view==="profile"; // so Back returns there
-  view="set";set=next;setId=id;
-  filter="all";
+  const back=kind==="set"&&leftAt?.set===id&&wasCard; // returning from one of its cards
+  if(view!=="card")fromProfile=view==="profile"; // so Back returns there
+  view=kind;set=next;setId=id;cardId=rawCard?decodeURIComponent(rawCard):"";
+  if(kind==="set"&&!back)filter="all";
   document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.f===filter));
   readOwned();
   render();
@@ -648,27 +769,57 @@ async function route(){
     if(request!==routeRequest)return;
     cards=list;byId=new Map(cards.map(c=>[String(c.id),c]));
     render();
+    if(back)window.scrollTo(0,leftAt.y);
   }catch(e){
     if(request===routeRequest)main.innerHTML=`<div class="empty">Couldn't load this set. Check your connection and try again.</div>`;
   }
 }
-$("back").onclick=()=>{location.hash=view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
+$("back").onclick=()=>{location.hash=view==="card"?`#/set/${encodeURIComponent(setId)}`:view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
 $("star").onclick=()=>toggleCollecting(setId);
 
+function toggleOwned(c){
+  owned.has(c.id)?owned.delete(c.id):owned.add(c.id);
+  save();
+  Account.record(setId,String(c.id),owned.has(c.id));
+  Account.push();
+  if(owned.has(c.id))priceCards(set,setId,[c],false);
+}
+// Full color shows every card bright, owned or not; remembered on this device
+function showColor(on){
+  document.body.classList.toggle("full-color",on);
+  $("color").classList.toggle("on",on);$("color").setAttribute("aria-pressed",on);
+}
+$("color").onclick=()=>{
+  const on=!document.body.classList.contains("full-color");
+  showColor(on);
+  try{localStorage.setItem("fullColor",on?"1":"")}catch(e){}
+};
+try{showColor(localStorage.getItem("fullColor")==="1")}catch(e){}
+
 main.addEventListener("click",e=>{
+  if(view==="card"){
+    const c=byId.get(main.querySelector(".detail")?.dataset.id);if(!c)return;
+    if(e.target.closest("[data-own]")){toggleOwned(c);render()}
+    else if(e.target.closest("[data-prices]"))openPricing(c.id);
+    else if(e.target.closest("[data-step]")){
+      const next=cards[cards.indexOf(c)+Number(e.target.closest("[data-step]").dataset.step)];
+      if(next)location.replace(cardHash(next.id)); // Back still returns to the set
+    }
+    return;
+  }
   const star=e.target.closest("[data-star]");
   if(star){toggleCollecting(star.dataset.star);return}
   if(e.target.closest("[data-account]")){openAccount();return}
   const el=e.target.closest(".c");if(!el)return;
   const c=byId.get(el.dataset.id);
   if(e.target.closest(".meta")){openPricing(c.id);return;}
-  owned.has(c.id)?owned.delete(c.id):owned.add(c.id);
-  save();
-  Account.record(setId,String(c.id),owned.has(c.id));
-  Account.push();
+  if(e.target.closest(".open")){location.hash=cardHash(c.id);return}
+  if(!e.target.closest(".tick"))return;
+  toggleOwned(c);
   if(filter==="all"){
     el.classList.toggle("have");
-    el.querySelector(".tick").textContent=owned.has(c.id)?"✓":"✗";
+    const tick=el.querySelector(".tick");
+    tick.textContent=owned.has(c.id)?"✓":"✗";tick.setAttribute("aria-pressed",owned.has(c.id));
     progress();
     if(navigator.vibrate)navigator.vibrate(8);
     $("star").classList.toggle("on",isCollecting(setId));
@@ -790,8 +941,8 @@ function tcgdexSheet(c,d){
     <div class="pick-note" id="pick-note"></div>`+reloadButton();
 }
 
-async function fetchPrices(c){
-  if(setId==="base"){
+async function fetchPrices(c,sid=setId){
+  if(sid==="base"){
     const r=await fetch(`/.netlify/functions/card-prices?num=${c.id}`);
     if(!r.ok)throw new Error(r.status);
     const d=await r.json();
@@ -833,6 +984,73 @@ async function openPricing(id,force){
     if(request===sheetRequest)sheetBody.innerHTML=`<div class="sheet-error">Couldn't load prices. Try again.</div>`;
   }
 }
+
+// ── One condition for a whole set ──────────────────────────────
+// Other sets have no graded or per-condition prices; market price is the Near Mint one
+const CONDITIONS={
+  base:[["nm","Near Mint"],["lp","Light Played"],["mp","Mod. Played"]],
+  other:[["market","Near Mint"],["mid","Mid price"],["low","Low price"]]
+};
+const conditionOf=sid=>stored("conditions",{})[sid]||"";
+const bulkNotes={}; // set id -> message under the picker
+
+// Give these cards the set's condition. replace: also change prices already picked
+async function priceCards(s,sid,list,replace){
+  const option=conditionOf(sid),who=Account.user;
+  // A graded price was picked for that card on purpose, so it always stays
+  const wants=(c,prices)=>{const p=prices[c.id];return !p||(replace&&!p[0].startsWith("psa"))};
+  const todo=option?list.filter(c=>wants(c,valuesIn(s))):[];
+  if(!todo.length)return;
+  const found=[];
+  let next=0,done=0,failed=0;
+  const note=text=>{bulkNotes[sid]=text;if(set&&setId===sid)showBulk()};
+  note(`Pricing ${todo.length} card${todo.length===1?"":"s"}…`);
+  const worker=async()=>{
+    while(next<todo.length){
+      const c=todo[next++];
+      try{
+        const key=`${sid}:${c.id}`;
+        const d=priceCache[key]||(priceCache[key]=await fetchPrices(c,sid));
+        const price=sid==="base"?d.prices?.[option]:d[option];
+        typeof price==="number"?found.push([c,price]):failed++;
+      }catch(e){failed++}
+      if(++done<todo.length)note(`Pricing ${done} of ${todo.length}…`);
+    }
+  };
+  await Promise.all(Array.from({length:5},worker));
+  // Give up if the choice or the signed-in person changed while we were fetching
+  if(conditionOf(sid)!==option||Account.user!==who)return;
+  const latest={...valuesIn(s)};
+  for(const [c,price] of found){
+    if(!wants(c,latest))continue;
+    latest[c.id]=[option,price];
+    Account.recordValue(sid,String(c.id),latest[c.id]);
+  }
+  try{localStorage.setItem(Account.storageKey(`${s.key}Values`),JSON.stringify(latest))}catch(e){}
+  Account.push();
+  bulkNotes[sid]=failed?`No price found for ${failed} card${failed===1?"":"s"}.<button data-retry>Try again</button>`:"";
+  if(set&&setId===sid){values=latest;showBulk();showValue();if(view==="card")render()}
+}
+
+function showBulk(){
+  const options=CONDITIONS[setId==="base"?"base":"other"];
+  const pick=conditionOf(setId);
+  $("condition").innerHTML=`<option value="">Per card</option>`+
+    options.map(([v,label])=>`<option value="${v}">${label}</option>`).join("");
+  $("condition").value=pick;
+  $("bulk-note").innerHTML=bulkNotes[setId]||(pick&&!owned.size?"Cards you mark as owned will get this price.":"");
+}
+$("condition").onchange=e=>{
+  const picks=stored("conditions",{});
+  picks[setId]=e.target.value;
+  try{localStorage.setItem(Account.storageKey("conditions"),JSON.stringify(picks))}catch(err){}
+  bulkNotes[setId]="";
+  showBulk();
+  priceCards(set,setId,cards.filter(c=>owned.has(c.id)),true);
+};
+$("bulk-note").onclick=e=>{
+  if(e.target.closest("[data-retry]"))priceCards(set,setId,cards.filter(c=>owned.has(c.id)),false);
+};
 
 // ── Account ────────────────────────────────────────────────────
 function openAccount(){
@@ -883,7 +1101,7 @@ Account.start(()=>{
   $("sync").textContent=Account.status;
   readOwned();
   // Leave the "loading" or error message alone until the cards arrive
-  if(view!=="set"||cards.length)render();
+  if((view!=="set"&&view!=="card")||cards.length)render();
 });
 </script>
 </body>
