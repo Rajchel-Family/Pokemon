@@ -48,6 +48,16 @@ const Account = (() => {
     if (!user) return;
     const q = queue();
     q[`${set}|${card}`] = [owned, ++seq];
+    if (!owned) delete q[`${set}|${card}|qty`];
+    write(queueKey(), q);
+  }
+
+  // Number of copies. Re-added at the end, so it's sent after the card itself
+  function recordQty(set, card, n) {
+    if (!user) return;
+    const q = queue();
+    delete q[`${set}|${card}|qty`];
+    q[`${set}|${card}|qty`] = [n, ++seq];
     write(queueKey(), q);
   }
 
@@ -72,8 +82,8 @@ const Account = (() => {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key.startsWith(prefix)) continue;
-      const m = /^(?:(basesetOwned)|(celebration30Owned)|set:([^:]+?))(?:Values)?$/.exec(key.slice(prefix.length));
-      if (m) found.add(m[1] ? "base" : m[2] ? "celebration" : m[3].replace(/Values$/, ""));
+      const m = /^(?:(basesetOwned)|(celebration30Owned)|set:([^:]+?))(?:Values|Counts)?$/.exec(key.slice(prefix.length));
+      if (m) found.add(m[1] ? "base" : m[2] ? "celebration" : m[3]);
     }
     return found;
   }
@@ -86,6 +96,7 @@ const Account = (() => {
         const [set, card, kind] = k.split("|");
         if (kind === "collecting") return { set, collecting: data };
         if (!kind) return { set, card, owned: data };
+        if (kind === "qty") return { set, card, qty: data };
         return { set, card, price: data && { grade: data[0], value: data[1] } };
       });
       await api("/api/owned", { user, ops });
@@ -114,12 +125,16 @@ const Account = (() => {
       const key = storeKey(set);
       const cards = new Set((me.owned[set] || []).map((c) => toStored(set, c)));
       const values = { ...me.values?.[set] };
+      const counts = { ...me.counts?.[set] };
       for (const [k, [data]] of unsent) {
-        const [s, card, isValue] = k.split("|");
-        if (s !== set || isValue === "collecting") continue;
-        if (isValue) data ? (values[card] = data) : delete values[card];
-        else data ? cards.add(toStored(set, card)) : cards.delete(toStored(set, card));
+        const [s, card, kind] = k.split("|");
+        if (s !== set || kind === "collecting") continue;
+        if (kind === "value") data ? (values[card] = data) : delete values[card];
+        else if (kind === "qty") counts[card] = data;
+        else if (data) cards.add(toStored(set, card));
+        else { cards.delete(toStored(set, card)); delete counts[card]; }
       }
+      write(storageKey(`${key}Counts`), counts);
       write(storageKey(key), [...cards]);
       write(storageKey(`${key}Values`), values);
     }
@@ -179,7 +194,7 @@ const Account = (() => {
     await push();
     if (pending() && !confirm(`${pending()} changes haven't been saved to your account. Sign out and lose them?`)) return false;
     await api("/api/logout", {});
-    const keys = [...localSets(`acct:${user}:`)].flatMap((s) => [storeKey(s), `${storeKey(s)}Values`]);
+    const keys = [...localSets(`acct:${user}:`)].flatMap((s) => [storeKey(s), `${storeKey(s)}Values`, `${storeKey(s)}Counts`]);
     for (const key of [...keys, "queue", "collecting"]) drop(`acct:${user}:${key}`);
     status = "";
     setUser(null);
@@ -195,7 +210,7 @@ const Account = (() => {
   }
 
   return {
-    start, record, recordValue, recordCollecting, push, signIn, signOut, storageKey,
+    start, record, recordQty, recordValue, recordCollecting, push, signIn, signOut, storageKey,
     get user() { return user; },
     get admin() { return !!user && admin; },
     get available() { return available; },
