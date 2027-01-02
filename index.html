@@ -306,6 +306,29 @@
     body.home .tl-nav{padding:8px 16px 12px}
     .tl-nav>button{transform:rotate(90deg)}
   }
+  /* Card scanner (phones and tablets) */
+  .fab{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));z-index:8;width:60px;height:60px;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--accent);color:#14120a;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+  .fab svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  body.can-scan.home .tl-nav{padding-right:84px}
+  body.can-scan:not(.home) main{padding-bottom:96px}
+  .file{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
+  .scan{max-width:460px;margin:0 auto;padding:12px 16px 0;text-align:center}
+  .scan p{color:var(--dim);font-size:13px;line-height:1.5}
+  .scan .shot{display:block;max-width:60%;max-height:32vh;margin:0 auto 12px;border-radius:12px}
+  .scan .pick{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+  .scan .pick label,.scan .add{display:block;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;font-weight:700;cursor:pointer}
+  .scan .pick label.primary,.scan .add{background:var(--accent);border-color:var(--accent);color:#14120a}
+  .scan .add:disabled{opacity:.55}
+  .found{display:flex;gap:14px;align-items:center;text-align:left;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--card)}
+  .found img{width:96px;border-radius:8px;flex-shrink:0}
+  .found h2{margin:0 0 4px;font-size:20px}
+  .found p{margin:0}
+  .found b{display:block;margin-top:8px;font-size:26px;font-variant-numeric:tabular-nums}
+  .scan .price-row{margin:12px 0}
+  .others{display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px}
+  .others button{flex:0 0 92px;padding:0;border:2px solid transparent;border-radius:10px;background:none;color:var(--dim);font-size:10px;line-height:1.3}
+  .others button.on{border-color:var(--accent);color:var(--text)}
+  .others img{display:block;width:100%;aspect-ratio:5/7;object-fit:contain;border-radius:8px}
   @keyframes tl-in-up{from{opacity:0;transform:translateY(70px)}}
   @media (prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
 </style>
@@ -347,6 +370,10 @@
   <button id="rst">Reset</button>
 </footer>
 <p class="legal" id="legal">ThruThePages is an unofficial fan app. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK or The Pokémon Company. Pokémon names, card images and logos belong to their owners.</p>
+<button class="fab" id="scan-open" aria-label="Scan a card" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+<!-- Outside main, so redrawing the page can't lose a photo being taken -->
+<input class="file" type="file" id="scan-camera" accept="image/*" capture="environment">
+<input class="file" type="file" id="scan-library" accept="image/*">
 <script src="celebration30.js"></script>
 <script src="catalog.js"></script>
 <script src="account.js"></script>
@@ -730,7 +757,10 @@ function render(){
   document.body.classList.toggle("home",onTimeline);
   $("back").classList.toggle("off",home);
   $("back").disabled=home;
-  $("back").setAttribute("aria-label",`Back to ${view==="signin"?"the last page":onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
+  const canScan=touch.matches&&Account.available;
+  document.body.classList.toggle("can-scan",canScan);
+  $("scan-open").hidden=!canScan||onCard||view==="scan"||view==="signin";
+  $("back").setAttribute("aria-label",`Back to ${view==="signin"||view==="scan"?"the last page":onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
   $("top").classList.toggle("with-star",onSet);
   $("top").classList.toggle("at-home",home);
   const who=Account.user;
@@ -738,23 +768,25 @@ function render(){
   $("account").classList.toggle("in",!!who);
   $("account").setAttribute("aria-label",who?`Profile: ${who}`:"Profile");
   $("account").hidden=view==="profile"||view==="signin";
-  $("head").hidden=onTimeline||onCard||view==="signin";
+  $("head").hidden=onTimeline||onCard||view==="signin"||view==="scan";
   $("legal").hidden=onTimeline; // the timelines fill the screen
   if(view==="profile")setTitle(`<b>My Collection</b>`);
   else if(view==="signin")setTitle(`<b>Your account</b>`);
+  else if(view==="scan")setTitle(`<b>Scan a card</b>`);
   else if(onSet||onCard)setTitle(brand(set,"b"));
   for(const id of ["count","bar","toolbar","footer","star"])$(id).hidden=!onSet;
   if(home){renderHome();return}
   if(view==="profile"){renderProfile();showValue();return}
   if(view==="era"){renderEra();return}
   if(view==="signin"){renderSignin();return}
+  if(view==="scan"){renderScan();return}
   if(onCard){if(cards.length)renderCard();return}
   $("star").classList.toggle("on",isCollecting(setId));
   $("star").setAttribute("aria-pressed",isCollecting(setId));
   renderCards();progress();showBulk();
 }
 
-// ── Routing: #/  #/era/<id>  #/set/<id>  #/card/<set>/<id>  #/profile  #/signin ─────────────
+// ── Routing: #/  #/era/<id>  #/set/<id>  #/card/<set>/<id>  #/profile  #/signin  #/scan ─────────────
 let routeRequest=0,fromProfile=false,cardId="",leftAt=null; // leftAt: where you were in a set
 async function route(){
   const request=++routeRequest;
@@ -767,7 +799,7 @@ async function route(){
   const era=kind==="era"&&CATALOG.find(e=>e.id===id);
   const next=(kind==="set"||kind==="card")&&ALL_SETS.get(id);
   set=null;setId=null;cards=[];byId=new Map();owned=new Set();values={};
-  if(!next){view=era?"era":kind==="profile"?"profile":kind==="signin"?"signin":"home";viewEra=era||null;render();return}
+  if(!next){view=era?"era":["profile","signin","scan"].includes(kind)?kind:"home";viewEra=era||null;render();return}
   const back=kind==="set"&&leftAt?.set===id&&wasCard; // returning from one of its cards
   if(view!=="card"&&view!=="signin")fromProfile=view==="profile"; // so Back returns there
   view=kind;set=next;setId=id;cardId=rawCard?decodeURIComponent(rawCard):"";
@@ -786,7 +818,7 @@ async function route(){
     if(request===routeRequest)main.innerHTML=`<div class="empty">Couldn't load this set. Check your connection and try again.</div>`;
   }
 }
-$("back").onclick=()=>{location.hash=view==="signin"?returnTo||"#/":view==="card"?`#/set/${encodeURIComponent(setId)}`:view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
+$("back").onclick=()=>{location.hash=view==="signin"?(returnTo==="#/scan"?scanFrom:returnTo)||"#/":view==="scan"?scanFrom||"#/":view==="card"?`#/set/${encodeURIComponent(setId)}`:view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
 $("star").onclick=()=>toggleCollecting(setId);
 
 // Collecting needs an account: send signed-out people to sign in, then back
@@ -828,6 +860,13 @@ main.addEventListener("click",e=>{
       const next=cards[cards.indexOf(c)+Number(e.target.closest("[data-step]").dataset.step)];
       if(next)location.replace(cardHash(next.id)); // Back still returns to the set
     }
+    return;
+  }
+  if(view==="scan"){
+    const match=e.target.closest("[data-match]"),price=e.target.closest("[data-price]");
+    if(match){pickMatch(Number(match.dataset.match));renderScan()}
+    else if(price){scan.price=price.dataset.price;renderScan()}
+    else if(e.target.closest("[data-add]"))addScanned();
     return;
   }
   const star=e.target.closest("[data-star]");
@@ -1076,6 +1115,134 @@ $("bulk-note").onclick=e=>{
   if(e.target.closest("[data-retry]"))priceCards(set,setId,cards.filter(c=>owned.has(c.id)),false);
 };
 
+// ── Card scanner ───────────────────────────────────────────────
+// A photo goes to the server, where AI reads it and finds the matching cards
+const touch=matchMedia("(pointer:coarse)");
+// state: "" | "busy" | "done"; pick: which match; price: which price option
+let scan={state:""},scanRequest=0,scanFrom="";
+$("scan-open").onclick=()=>{
+  scanFrom=location.hash;
+  if(!Account.user){needNote=true;returnTo="#/scan";location.hash="#/signin";return}
+  location.hash="#/scan";
+};
+for(const input of [$("scan-camera"),$("scan-library")])input.onchange=()=>{
+  const file=input.files[0];input.value="";
+  if(file)runScan(file);
+};
+
+// Phone photos are huge; a smaller copy uploads faster and reads just as well
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    const k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.round(img.naturalWidth*k);canvas.height=Math.round(img.naturalHeight*k);
+    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL("image/jpeg",.85);
+  }finally{URL.revokeObjectURL(url)}
+}
+async function runScan(file){
+  const request=++scanRequest;
+  scan={state:"busy"};
+  if(view==="scan")renderScan();
+  try{
+    const shot=await shrink(file).catch(()=>{throw new Error("That file isn't a photo this device can open.")});
+    if(request!==scanRequest)return;
+    scan.shot=shot;if(view==="scan")renderScan();
+    const r=await fetch("/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:shot.split(",")[1]})})
+      .catch(()=>{throw new Error("Can't reach the server.")});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||"Something went wrong. Try again.");
+    if(request!==scanRequest)return;
+    scan={state:"done",shot,read:d.read,matches:d.matches};
+    if(d.matches.length)pickMatch(0);
+  }catch(e){
+    if(request!==scanRequest)return;
+    scan={state:"done",shot:scan.shot,error:e.message};
+  }
+  if(view==="scan")renderScan();
+}
+
+async function scanPrices(m){
+  if(m.set!=="base"){
+    return fetchPrices({id:m.card},m.set);
+  }
+  let found={};
+  try{const d=await fetchPrices({id:m.card},"base");found={...d.prices,...d.psa}}catch(e){}
+  // Without the Base Set price service, fall back to TCGplayer's market price
+  if(!Object.values(found).some(v=>typeof v==="number"))found={market:(await fetchPrices({id:`base1-${m.card}`},"base1")).market};
+  return found;
+}
+function pickMatch(i){
+  const current=scan,m=scan.matches[i];
+  scan.pick=i;scan.price="";
+  if(m.prices)return choosePrice();
+  m.failed=false;
+  scanPrices(m).then(p=>{m.prices=p},()=>{m.failed=true}).then(()=>{
+    if(scan!==current)return;
+    if(scan.matches[scan.pick]===m)choosePrice();
+    if(view==="scan")renderScan();
+  });
+}
+// The set's chosen condition if there is one, otherwise the first price there is
+function choosePrice(){
+  const m=scan.matches[scan.pick],options=priceOptions(m);
+  scan.price=options.find(o=>o===conditionOf(m.set))||options[0]||"";
+}
+const priceOptions=m=>Object.keys(LABELS).filter(o=>typeof m.prices?.[o]==="number");
+// Saved card ids are numbers in the Base Set and text everywhere else
+const savedId=m=>m.set==="base"?Number(m.card):m.card;
+
+function addScanned(){
+  if(needsAccount())return;
+  const m=scan.matches[scan.pick],s=ALL_SETS.get(m.set),id=savedId(m);
+  const have=new Set(stored(s.key,[])),prices=stored(`${s.key}Values`,{});
+  have.add(id);
+  try{localStorage.setItem(Account.storageKey(s.key),JSON.stringify([...have]))}catch(e){}
+  Account.record(m.set,String(id),true);
+  if(scan.price){
+    prices[id]=[scan.price,m.prices[scan.price]];
+    try{localStorage.setItem(Account.storageKey(`${s.key}Values`),JSON.stringify(prices))}catch(e){}
+    Account.recordValue(m.set,String(id),prices[id]);
+  }
+  Account.push();
+  if(navigator.vibrate)navigator.vibrate(12);
+  renderScan();
+}
+
+function scanResult(){
+  const m=scan.matches[scan.pick],s=ALL_SETS.get(m.set);
+  const setName=[s.subtitle,s.title].filter(Boolean).join(" ");
+  const options=priceOptions(m),id=savedId(m);
+  const have=new Set(stored(s.key,[])).has(id),saved=stored(`${s.key}Values`,{})[id];
+  const done=have&&(!scan.price||saved?.[0]===scan.price);
+  const value=scan.price?fmt(m.prices[scan.price]):m.prices||m.failed?"No price found":"Checking price…";
+  return `<div class="found">${m.img?`<img src="${esc(m.img)}" alt="">`:""}
+      <div><h2>${esc(m.name)}</h2><p>${esc(setName)} · ${esc(m.label)}</p><b>${value}</b><p>${scan.price?`${LABELS[scan.price]} value`:""}</p></div>
+    </div>
+    ${options.length>1?`<div class="price-row">${options.map(o=>`<button class="price-cell${o===scan.price?" picked":""}" data-price="${o}" aria-pressed="${o===scan.price}"><div class="label">${LABELS[o]}</div><div class="amount">${fmt(m.prices[o])}</div></button>`).join("")}</div>`:"<br>"}
+    <button class="add" data-add${done||(!m.prices&&!m.failed)?" disabled":""}>${done?"✓ In your collection":have?"Update its value":"Add to collection"}</button>
+    <p><a href="#/set/${encodeURIComponent(m.set)}" style="color:var(--accent)">Open ${esc(s.title)}</a></p>
+    ${scan.matches.length>1?`<p>Not this card? Pick the right one:</p><div class="others">${scan.matches.map((x,i)=>`<button data-match="${i}" class="${i===scan.pick?"on":""}">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy">`:""}${esc(ALL_SETS.get(x.set).title)}<br>${esc(x.label)}</button>`).join("")}</div>`:""}`;
+}
+function renderScan(){
+  if(!Account.user){needNote=true;returnTo="#/scan";location.replace("#/signin");return}
+  const {state,shot,error,matches,read}=scan;
+  const buttons=`<div class="pick"><label class="${matches?.length&&!error?"":"primary"}" for="scan-camera">${state?"Scan another card":"Take a photo"}</label><label for="scan-library">Choose a photo</label></div>`;
+  const photo=shot?`<img class="shot" src="${shot}" alt="Your photo">`:"";
+  const scroll=main.querySelector(".others")?.scrollLeft;
+  main.innerHTML=`<div class="scan">${
+    state===""?`<p>Lay one card flat in good light and fill the frame, with the number in the bottom corner readable. The photo is sent to an AI service to be read.</p>${buttons}`
+    :state==="busy"?`${photo}<p role="status">Reading your card…</p>`
+    :error?`${photo}<p role="alert">${esc(error)}</p>${buttons}`
+    :matches.length?`${scanResult()}${buttons}`
+    :`${photo}<p role="alert">${read?`That looks like ${esc(read.name)}, but it isn't in the app's sets.`:"Couldn't find a Pokémon card in that photo."} Try again with the whole card in view.</p>${buttons}`
+  }</div>`;
+  const others=main.querySelector(".others");
+  if(others&&scroll)others.scrollLeft=scroll;
+}
+
 // ── Account ────────────────────────────────────────────────────
 function openAccount(){
   if(!Account.user){needNote=false;returnTo="#/profile";location.hash="#/signin";return}
@@ -1101,7 +1268,7 @@ function renderSignin(){
   if(document.getElementById("signin"))return; // don't wipe what's being typed
   main.innerHTML=`<form class="form signin" id="signin">
     <h2>${needNote?"You need an account":"Sign in or create an account"}</h2>
-    <p>${needNote?"Sign in or create an account to add cards to your collection.":"Save your collection and see it on any device."} There's no password reset, so keep your password somewhere safe.</p>
+    <p>${needNote?`Sign in or create an account to ${returnTo==="#/scan"?"scan cards":"add cards to your collection"}.`:"Save your collection and see it on any device."} There's no password reset, so keep your password somewhere safe.</p>
     <input name="username" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
     <input name="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" required>
     <button class="primary" value="login">Sign in</button>

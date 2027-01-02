@@ -4,10 +4,14 @@ const fs = require("fs");
 const path = require("path");
 const { promisify } = require("util");
 const { Pool } = require("pg");
+const { scanCard } = require("./scan");
 
 const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 90;
 const MAX_BODY = 64 * 1024;
+const MAX_PHOTO_BODY = 3 * 1024 * 1024;
+// Each scan costs money, so there is a cap for everyone together as well as per account
+const SCANS_PER_DAY = Number(process.env.SCAN_DAILY_LIMIT) || 300;
 const MAX_OPS = 1000;
 
 // Only real sets and cards can be saved
@@ -136,7 +140,7 @@ async function currentUser(req) {
 }
 
 // ── Requests ───────────────────────────────────────────────────
-async function readJson(req) {
+async function readJson(req, max = MAX_BODY) {
   // Requiring JSON also stops other websites posting forms with your cookie
   if (!/^application\/json\b/.test(req.headers["content-type"] || "")) {
     throw new HttpError(415, "Expected JSON");
@@ -145,7 +149,7 @@ async function readJson(req) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > MAX_BODY) throw new HttpError(413, "Request too large");
+    if (size > max) throw new HttpError(413, "Request too large");
     chunks.push(c);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString() || "{}") || {}; }
@@ -213,6 +217,16 @@ const routes = {
     if (token) await (await db()).query("DELETE FROM sessions WHERE token_hash = $1", [sha(token)]);
     res.setHeader("Set-Cookie", cookie(req, "", 0));
     return { user: null };
+  },
+
+  // { image: base64 JPEG } -> what the card is and where it is in the app
+  "POST /api/scan": async (req) => {
+    const user = await currentUser(req);
+    if (!user) throw new HttpError(401, "Sign in to scan cards");
+    const { image } = await readJson(req, MAX_PHOTO_BODY);
+    limit(`scan:${user.id}`, 40, 60);
+    limit("scan:all", SCANS_PER_DAY, 24 * 60);
+    return scanCard(image);
   },
 
   // Changes: { user, ops: [{ set, card, owned } or { set, card, price }] }
@@ -289,9 +303,10 @@ async function handleApi(req, res, pathname) {
     if (!process.env.DATABASE_URL) throw new HttpError(503, "Accounts are not set up");
     body = await route(req, res);
   } catch (e) {
-    if (!(e instanceof HttpError)) console.error(e);
-    status = e instanceof HttpError ? e.status : 500;
-    body = { error: e instanceof HttpError ? e.message : "Server error" };
+    // Errors with a status (ours and the scanner's) are safe to show
+    if (!e.status) console.error(e);
+    status = e.status || 500;
+    body = { error: e.status ? e.message : "Server error" };
   }
   res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   res.end(JSON.stringify(body));
