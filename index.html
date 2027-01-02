@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Card Tracker">
+<meta name="apple-mobile-web-app-title" content="ThruThePages">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0c11">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
-<title>Card Tracker</title>
+<title>ThruThePages</title>
 <style>
   :root{
     --bg:#0a0c11;--card:rgba(255,255,255,.045);--card-hi:rgba(255,255,255,.08);--line:rgba(255,255,255,.09);
@@ -41,10 +41,14 @@
   .actions{display:flex;justify-content:flex-end;gap:8px}
   .account{font-size:18px;font-weight:800;text-transform:uppercase}
   .account.in{background:linear-gradient(135deg,#6366f1,#34d399);border-color:transparent}
+  /* Home has no Back button, so the app's logo takes that room too */
+  .top.at-home .back{display:none}
+  .top.at-home #title{grid-column:1/3;align-items:flex-start}
+  #title .brand{display:block;width:100%;max-width:300px;height:auto}
+  @media (min-width:700px){.top.at-home #title{grid-column:2;align-items:center}}
   #title{min-width:0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;font-size:clamp(21px,5.6vw,30px);font-weight:800;letter-spacing:-.025em;line-height:1.1}
   #title .logo{width:100%;max-width:240px;height:46px;object-position:center}
   #title>b,#title .name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #title>b.shine{background:linear-gradient(90deg,#ffd76a,#6ee7b7,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
   #title small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
   #title .logo~b{font-size:11px;line-height:1.15;white-space:normal}
   #title .logo:has(~b){height:40px}
@@ -588,7 +592,7 @@ const PERSON=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8"
 function renderHome(){
   const eras=CATALOG.filter(e=>!e.other); // side releases will get their own home later
   const first=year(eras[0].sets[0].date),last=year(eras.at(-1).sets.at(-1).date);
-  setTitle(`<b class="shine">Through the ages</b><small>${first} – ${last} · ${eras.length} eras</small>`);
+  setTitle(`<img class="brand" src="logo.png" alt="ThruThePages. Every card, every era.">`);
   showTimeline("eras",
     eras.map(era=>({
       href:`#/era/${encodeURIComponent(era.id)}`,
@@ -724,6 +728,7 @@ function render(){
   $("back").disabled=home;
   $("back").setAttribute("aria-label",`Back to ${onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
   $("top").classList.toggle("with-star",onSet);
+  $("top").classList.toggle("at-home",home);
   const who=Account.user;
   $("account").innerHTML=who?esc(who[0]):PERSON;
   $("account").classList.toggle("in",!!who);

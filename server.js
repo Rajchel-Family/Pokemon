@@ -14,6 +14,7 @@ const FILES = {
   "/account.js": ["account.js", "text/javascript; charset=utf-8"],
   "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"],
   "/icon-512.png": ["icon-512.png", "image/png"],
+  "/logo.png": ["logo.png", "image/png"],
   "/prices.json": ["prices.json", "application/json"],
 };
 
