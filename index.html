@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-title" content="ThruThePages">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0c11">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="icon-512.png?v=2">
 <title>ThruThePages</title>
 <style>
   :root{
@@ -42,6 +42,7 @@
   .account{font-size:18px;font-weight:800;text-transform:uppercase}
   .account.in{background:linear-gradient(135deg,#6366f1,#34d399);border-color:transparent}
   /* Home has no Back button, so the app's logo takes that room too */
+  .top.at-home{height:auto;padding:calc(env(safe-area-inset-top) + 24px) 20px 12px}
   .top.at-home .back{display:none}
   .top.at-home #title{grid-column:1/3;align-items:flex-start}
   #title .brand{display:block;width:100%;max-width:300px;height:auto}
@@ -196,6 +197,7 @@
 
   /* Sign in */
   .form{padding:10px 20px}
+  .form.signin{max-width:420px;margin:0 auto;padding-top:24px}
   .form h2{margin:0 0 6px;font-size:21px;font-weight:800}
   .form p{margin:0 0 14px;font-size:13px;line-height:1.5;color:var(--dim)}
   .form input{display:block;width:100%;margin-bottom:10px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px}
@@ -728,29 +730,31 @@ function render(){
   document.body.classList.toggle("home",onTimeline);
   $("back").classList.toggle("off",home);
   $("back").disabled=home;
-  $("back").setAttribute("aria-label",`Back to ${onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
+  $("back").setAttribute("aria-label",`Back to ${view==="signin"?"the last page":onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
   $("top").classList.toggle("with-star",onSet);
   $("top").classList.toggle("at-home",home);
   const who=Account.user;
   $("account").innerHTML=who?esc(who[0]):PERSON;
   $("account").classList.toggle("in",!!who);
   $("account").setAttribute("aria-label",who?`Profile: ${who}`:"Profile");
-  $("account").hidden=view==="profile";
-  $("head").hidden=onTimeline||onCard;
+  $("account").hidden=view==="profile"||view==="signin";
+  $("head").hidden=onTimeline||onCard||view==="signin";
   $("legal").hidden=onTimeline; // the timelines fill the screen
   if(view==="profile")setTitle(`<b>My Collection</b>`);
+  else if(view==="signin")setTitle(`<b>Your account</b>`);
   else if(onSet||onCard)setTitle(brand(set,"b"));
   for(const id of ["count","bar","toolbar","footer","star"])$(id).hidden=!onSet;
   if(home){renderHome();return}
   if(view==="profile"){renderProfile();showValue();return}
   if(view==="era"){renderEra();return}
+  if(view==="signin"){renderSignin();return}
   if(onCard){if(cards.length)renderCard();return}
   $("star").classList.toggle("on",isCollecting(setId));
   $("star").setAttribute("aria-pressed",isCollecting(setId));
   renderCards();progress();showBulk();
 }
 
-// ── Routing: #/  #/era/<id>  #/set/<id>  #/card/<set>/<id>  #/profile ─────────────
+// ── Routing: #/  #/era/<id>  #/set/<id>  #/card/<set>/<id>  #/profile  #/signin ─────────────
 let routeRequest=0,fromProfile=false,cardId="",leftAt=null; // leftAt: where you were in a set
 async function route(){
   const request=++routeRequest;
@@ -758,14 +762,14 @@ async function route(){
   const id=raw?decodeURIComponent(raw):"";
   closeSheet();
   if(view==="set")leftAt={set:setId,y:window.scrollY};
-  const wasCard=view==="card"&&setId===id;
+  const wasCard=(view==="card"&&setId===id)||view==="signin";
   window.scrollTo(0,0);
   const era=kind==="era"&&CATALOG.find(e=>e.id===id);
   const next=(kind==="set"||kind==="card")&&ALL_SETS.get(id);
   set=null;setId=null;cards=[];byId=new Map();owned=new Set();values={};
-  if(!next){view=era?"era":kind==="profile"?"profile":"home";viewEra=era||null;render();return}
+  if(!next){view=era?"era":kind==="profile"?"profile":kind==="signin"?"signin":"home";viewEra=era||null;render();return}
   const back=kind==="set"&&leftAt?.set===id&&wasCard; // returning from one of its cards
-  if(view!=="card")fromProfile=view==="profile"; // so Back returns there
+  if(view!=="card"&&view!=="signin")fromProfile=view==="profile"; // so Back returns there
   view=kind;set=next;setId=id;cardId=rawCard?decodeURIComponent(rawCard):"";
   if(kind==="set"&&!back)filter="all";
   document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.f===filter));
@@ -782,15 +786,26 @@ async function route(){
     if(request===routeRequest)main.innerHTML=`<div class="empty">Couldn't load this set. Check your connection and try again.</div>`;
   }
 }
-$("back").onclick=()=>{location.hash=view==="card"?`#/set/${encodeURIComponent(setId)}`:view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
+$("back").onclick=()=>{location.hash=view==="signin"?returnTo||"#/":view==="card"?`#/set/${encodeURIComponent(setId)}`:view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
 $("star").onclick=()=>toggleCollecting(setId);
 
+// Collecting needs an account: send signed-out people to sign in, then back
+let returnTo="",needNote=false,signingIn=false;
+function needsAccount(){
+  if(Account.user)return false;
+  needNote=true;returnTo=location.hash;
+  location.hash="#/signin";
+  return true;
+}
+// Returns false if the card couldn't be changed
 function toggleOwned(c){
+  if(!owned.has(c.id)&&needsAccount())return false;
   owned.has(c.id)?owned.delete(c.id):owned.add(c.id);
   save();
   Account.record(setId,String(c.id),owned.has(c.id));
   Account.push();
   if(owned.has(c.id))priceCards(set,setId,[c],false);
+  return true;
 }
 // Full color shows every card bright, owned or not; remembered on this device
 function showColor(on){
@@ -807,7 +822,7 @@ try{showColor(localStorage.getItem("fullColor")==="1")}catch(e){}
 main.addEventListener("click",e=>{
   if(view==="card"){
     const c=byId.get(main.querySelector(".detail")?.dataset.id);if(!c)return;
-    if(e.target.closest("[data-own]")){toggleOwned(c);render()}
+    if(e.target.closest("[data-own]")){if(toggleOwned(c))render()}
     else if(e.target.closest("[data-prices]"))openPricing(c.id);
     else if(e.target.closest("[data-step]")){
       const next=cards[cards.indexOf(c)+Number(e.target.closest("[data-step]").dataset.step)];
@@ -823,7 +838,7 @@ main.addEventListener("click",e=>{
   if(e.target.closest(".meta")){openPricing(c.id);return;}
   if(e.target.closest(".open")){location.hash=cardHash(c.id);return}
   if(!e.target.closest(".tick"))return;
-  toggleOwned(c);
+  if(!toggleOwned(c))return;
   if(filter==="all"){
     el.classList.toggle("have");
     const tick=el.querySelector(".tick");
@@ -881,6 +896,7 @@ function markPicked(){
     :"Tap a price to count this card in your collection value.";
 }
 function setValue(c,price){
+  if(price&&!owned.has(c.id)&&needsAccount()){closeSheet();return}
   if(price){
     values[c.id]=price;
     if(!owned.has(c.id)){owned.add(c.id);save();Account.record(setId,String(c.id),true)}
@@ -987,7 +1003,7 @@ async function openPricing(id,force){
     const pick=values[c.id];
     const latest=pick&&({...d.prices,...d.psa,...d}[pick[0]]);
     showPrices(draw(c,d));
-    if(typeof latest==="number"&&latest!==pick[1])setValue(c,[pick[0],latest]);
+    if(typeof latest==="number"&&latest!==pick[1]&&owned.has(c.id))setValue(c,[pick[0],latest]);
   }catch(e){
     if(request===sheetRequest)sheetBody.innerHTML=`<div class="sheet-error">Couldn't load prices. Try again.</div>`;
   }
@@ -1062,30 +1078,35 @@ $("bulk-note").onclick=e=>{
 
 // ── Account ────────────────────────────────────────────────────
 function openAccount(){
+  if(!Account.user){needNote=false;returnTo="#/profile";location.hash="#/signin";return}
   sheetRequest++; // stop a late price reply replacing this
   overlay.classList.add("show");
   sheet.classList.add("show");
-  if(Account.user){
-    sheetBody.innerHTML=`<div class="form">
+  sheetBody.innerHTML=`<div class="form">
       <h2>${Account.user}</h2>
       <p>Your collection is saved to your account.</p>
       <button id="signout">Sign out</button>
       <p class="msg" id="msg"></p>
     </div>`;
-    document.getElementById("signout").onclick=async()=>{
-      try{if(await Account.signOut())closeSheet()}
-      catch(e){document.getElementById("msg").textContent="Couldn't sign out. Check your connection."}
-    };
-    return;
-  }
-  sheetBody.innerHTML=`<form class="form" id="signin">
-    <h2>Sign in</h2>
-    <p>Save your collection and see it on any device. There's no password reset, so keep your password somewhere safe.</p>
+  document.getElementById("signout").onclick=async()=>{
+    try{if(await Account.signOut())closeSheet()}
+    catch(e){document.getElementById("msg").textContent="Couldn't sign out. Check your connection."}
+  };
+}
+
+// A page of its own for signing in or creating an account
+function renderSignin(){
+  if(signingIn)return;
+  if(Account.user){location.replace(returnTo||"#/profile");return}
+  if(document.getElementById("signin"))return; // don't wipe what's being typed
+  main.innerHTML=`<form class="form signin" id="signin">
+    <h2>${needNote?"You need an account":"Sign in or create an account"}</h2>
+    <p>${needNote?"Sign in or create an account to add cards to your collection.":"Save your collection and see it on any device."} There's no password reset, so keep your password somewhere safe.</p>
     <input name="username" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
     <input name="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" required>
     <button class="primary" value="login">Sign in</button>
     <button value="signup">Create account</button>
-    <p class="msg" id="msg"></p>
+    <p class="msg" id="msg" role="alert"></p>
   </form>`;
   const form=document.getElementById("signin");
   form.onsubmit=async e=>{
@@ -1093,10 +1114,13 @@ function openAccount(){
     const msg=document.getElementById("msg");
     const buttons=form.querySelectorAll("button");
     msg.textContent="";buttons.forEach(b=>b.disabled=true);
+    signingIn=true;
     try{
       await Account.signIn(e.submitter?.value||"login",form.username.value,form.password.value);
-      closeSheet();
+      signingIn=false;
+      location.replace(returnTo||"#/profile");
     }catch(err){
+      signingIn=false;
       msg.textContent=err.status?err.message:"Can't reach the server.";
       buttons.forEach(b=>b.disabled=false);
     }
