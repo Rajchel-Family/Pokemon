@@ -225,6 +225,35 @@
   .profile-card div{min-width:0}
   .profile-card button{flex-shrink:0;border:1px solid var(--line);background:var(--card-hi);color:var(--text);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700}
   .hint a{color:var(--accent)}
+  /* Phones and other tall, narrow screens: the timeline runs top to bottom */
+  @media (max-width:700px) and (max-aspect-ratio:4/5){
+    .hero{padding-top:12px}
+    body.home .tl-track{flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;padding:0 16px 0 0}
+    body.home .tl-track.drag{scroll-snap-type:none}
+    /* Spacers let the first and last items reach the middle */
+    body.home .tl-track::before,body.home .tl-track::after{content:"";flex:0 0 calc(50% - 96px)}
+    body.home .tl-item{flex:0 0 192px;grid-template-columns:84px minmax(0,1fr);grid-template-rows:1fr auto 1fr;padding:0}
+    body.home .tl-axis{grid-column:1;grid-row:1/4}
+    body.home .tl-axis::before,body.home .tl-item.past .tl-axis::before,body.home .tl-item.on .tl-axis::before{left:50%;right:auto;top:0;bottom:0;width:3px;height:auto;margin:0 0 0 -1.5px}
+    body.home .tl-item.past .tl-axis::before{background:linear-gradient(180deg,hsl(var(--h) 85% 60%),hsl(calc(var(--h) + 15) 85% 60%))}
+    body.home .tl-item.on .tl-axis::before{background:linear-gradient(180deg,hsl(var(--h) 85% 60%) 50%,var(--card-hi) 50%)}
+    body.home .tl-item:first-child .tl-axis::before{top:50%}
+    body.home .tl-item:last-child .tl-axis::before{bottom:50%}
+    body.home .tl-item .tl-date{grid-column:1;grid-row:3;align-self:start;justify-self:center;z-index:1;margin-top:10px;padding:3px 6px;border-radius:99px;background:var(--bg);font-size:12px;letter-spacing:.02em;white-space:nowrap}
+    body.home .tl-item .tl-slot{grid-column:2;grid-row:1/4;align-self:center;margin:0;transform:scale(.9);transform-origin:left center}
+    body.home .tl-item.on .tl-slot{transform:scale(1)}
+    body.home .tl-item .tl-slot::after{top:50%;bottom:auto;left:auto;right:100%;width:26px;height:2px;margin:-1px 0 0;transform:none;background:linear-gradient(90deg,hsl(var(--h) 80% 62% / .15),hsl(var(--h) 80% 62% / .7))}
+    body.home .tl-card{padding-top:14px;padding-bottom:12px;gap:4px}
+    body.home .tl-slot:has(.star) .tl-card{padding-top:34px}
+    body.home .tl-card .logo{height:60px}
+    body.home .tl-card b:first-child{min-height:60px}
+    body.home .tl-card .logo+b{min-height:0}
+    body.home .tl-year{font-size:38vw}
+    body.home .tl.enter .tl-item{animation-name:tl-in-up}
+    body.home .tl-nav{padding:8px 16px 12px}
+    .tl-nav>button{transform:rotate(90deg)}
+  }
+  @keyframes tl-in-up{from{opacity:0;transform:translateY(70px)}}
   @media (prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -396,6 +425,9 @@ function setRow(s){
 }
 // ── Era timeline ───────────────────────────────────────────────
 const tlAt=new Map(); // which item is centred on each timeline already visited
+const upright=matchMedia("(max-width:700px) and (max-aspect-ratio:4/5)"); // matches the CSS
+// Turning the phone swaps direction, so draw the timeline again
+upright.addEventListener("change",()=>{if(view==="home"||view==="era"){main.tlHtml="";render()}});
 // items: {href, card (HTML), date, year, star (set id, optional)}
 function showTimeline(key,hero,items){
   // Colour ages from warm gold (oldest) to cool violet (newest)
@@ -430,12 +462,15 @@ function startTimeline(key){
   let at=tlAt.get(key)||0;
   const box=$("tl"),track=$("tl-track"),label=$("tl-year");
   const items=[...track.children],dots=[...box.querySelectorAll(".tl-dots button")];
-  const leftOf=i=>items[i].offsetLeft-(track.clientWidth-items[i].offsetWidth)/2;
-  const go=i=>track.scrollTo({left:leftOf(Math.max(0,Math.min(items.length-1,i))),behavior:"smooth"});
+  const down=upright.matches;
+  const [side,start,size,room]=down?["top","offsetTop","offsetHeight","clientHeight"]:["left","offsetLeft","offsetWidth","clientWidth"];
+  const scrolled=down?"scrollTop":"scrollLeft";
+  const placeOf=i=>items[i][start]-(track[room]-items[i][size])/2;
+  const go=i=>track.scrollTo({[side]:placeOf(Math.max(0,Math.min(items.length-1,i))),behavior:"smooth"});
   function mark(){
-    const mid=track.scrollLeft+track.clientWidth/2;
+    const mid=track[scrolled]+track[room]/2;
     let on=0,best=Infinity;
-    items.forEach((el,i)=>{const d=Math.abs(el.offsetLeft+el.offsetWidth/2-mid);if(d<best){best=d;on=i}});
+    items.forEach((el,i)=>{const d=Math.abs(el[start]+el[size]/2-mid);if(d<best){best=d;on=i}});
     at=on;tlAt.set(key,on);
     items.forEach((el,i)=>{el.classList.toggle("on",i===on);el.classList.toggle("past",i<on)});
     dots.forEach((d,i)=>d.classList.toggle("on",i===on));
@@ -446,21 +481,21 @@ function startTimeline(key){
       label.classList.remove("tick");void label.offsetWidth;label.classList.add("tick");
     }
   }
-  track.scrollLeft=leftOf(Math.min(at,items.length-1));
+  track[scrolled]=placeOf(Math.min(at,items.length-1));
   mark();
   track.addEventListener("scroll",()=>requestAnimationFrame(mark),{passive:true});
   $("tl-prev").onclick=()=>go(at-1);
   $("tl-next").onclick=()=>go(at+1);
   dots.forEach(d=>d.onclick=()=>go(Number(d.dataset.i)));
   track.addEventListener("keydown",e=>{
-    const step={ArrowLeft:-1,ArrowRight:1}[e.key];
+    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key];
     if(!step)return;
     e.preventDefault();go(at+step);items[Math.max(0,Math.min(items.length-1,at+step))].querySelector("a").focus({preventScroll:true});
   });
   // A mouse wheel steps through the eras; at either end the page scrolls as usual
   let wheel=0,wait=0;
   track.addEventListener("wheel",e=>{
-    if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
+    if(down||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return; // upright scrolls by itself
     const step=Math.sign(e.deltaY);
     if((step<0&&at===0)||(step>0&&at===items.length-1))return;
     e.preventDefault();
@@ -472,14 +507,14 @@ function startTimeline(key){
   let from=null,moved=false;
   track.addEventListener("pointerdown",e=>{
     if(e.pointerType!=="mouse"||e.button)return;
-    from={x:e.clientX,left:track.scrollLeft};moved=false;
+    from={at:down?e.clientY:e.clientX,scroll:track[scrolled]};moved=false;
   });
   track.addEventListener("pointermove",e=>{
     if(!from)return;
-    const dx=e.clientX-from.x;
-    if(!moved&&Math.abs(dx)<6)return;
+    const dragged=(down?e.clientY:e.clientX)-from.at;
+    if(!moved&&Math.abs(dragged)<6)return;
     if(!moved){moved=true;track.classList.add("drag");track.setPointerCapture(e.pointerId)}
-    track.scrollLeft=from.left-dx;
+    track[scrolled]=from.scroll-dragged;
   });
   const drop=()=>{
     if(!from)return;
