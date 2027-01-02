@@ -16,7 +16,7 @@
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
   body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 14px 8px;border-bottom:1px solid var(--line)}
-  h1{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+  h1{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
   h1 small{color:var(--dim);font-weight:500;font-size:13px}
   .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
   .bar>div{height:100%;background:var(--have);width:0;transition:width .25s}
@@ -31,6 +31,11 @@
   .row{display:flex;gap:8px;align-items:center}
   .row>a{flex:1;min-width:0;display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;color:var(--text);text-decoration:none}
   .row a b{display:block;font-size:15px}
+  .logo{display:block;height:52px;max-width:min(100%,220px);object-fit:contain;object-position:left center;filter:drop-shadow(0 0 1px rgba(255,255,255,.55))}
+  .row a .logo{margin-bottom:6px}
+  h1 .logo{height:48px}
+  h1 #title{min-width:0}
+  h1 #title span{display:block;font-size:13px;margin-top:2px}
   .row a span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
   .row a i{display:block;height:4px;border-radius:2px;background:var(--line);margin-top:8px;overflow:hidden}
   .row a i em{display:block;height:100%;background:var(--have)}
@@ -247,17 +252,32 @@ const monthYear=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"sh
 const heading=text=>`<div class="group">${text}</div>`;
 const starButton=id=>`<button class="star${isCollecting(id)?" on":""}" data-star="${id}" aria-pressed="${isCollecting(id)}" aria-label="Collecting ${esc(ALL_SETS.get(id).name)}">★</button>`;
 
+// An era or set's logo, or its name if there's no logo. "named" ones share
+// their picture with another set, so they keep the name underneath.
+function brand(item,tag){
+  const name=`<${tag}>${esc(item.name)}</${tag}>`;
+  if(!item.logo)return name;
+  return `<img class="logo" src="${esc(item.logo)}" alt="${esc(item.name)}"${item.named?" data-named":""}>`+(item.named?name:"");
+}
+// A logo that fails to load turns back into text
+document.addEventListener("error",e=>{
+  const img=e.target;
+  if(!img.classList?.contains("logo"))return;
+  if("named" in img.dataset){img.remove();return}
+  const b=document.createElement("b");b.textContent=img.alt;img.replaceWith(b);
+},true);
+
 function setRow(s){
   const have=ownedIn(s).size;
   return `<div class="row"><a href="#/set/${encodeURIComponent(s.id)}">
-    <b>${esc(s.name)}</b><span>${monthYear(s.date)} · ${have} / ${s.total} cards</span>
+    ${brand(s,"b")}<span>${monthYear(s.date)} · ${have} / ${s.total} cards</span>
     <i><em style="width:${Math.min(100,have/s.total*100)}%"></em></i>
   </a>${starButton(s.id)}</div>`;
 }
 function eraRow(era){
   const first=year(era.sets[0].date),last=year(era.sets.at(-1).date);
   return `<div class="row"><a href="#/era/${encodeURIComponent(era.id)}">
-    <b>${esc(era.name)}</b><span>${first===last?first:`${first}–${last}`} · ${era.sets.length} set${era.sets.length>1?"s":""}</span>
+    ${brand(era,"b")}<span>${first===last?first:`${first}–${last}`} · ${era.sets.length} set${era.sets.length>1?"s":""}</span>
   </a></div>`;
 }
 function renderHome(){
@@ -297,7 +317,8 @@ function render(){
   const onSet=view==="set";
   $("back").textContent=view==="home"?"":onSet?`‹ ${set.era.name}`:"‹ All eras";
   $("back").disabled=view==="home";
-  $("title").textContent=onSet?set.title:view==="era"?viewEra.name:"My Collection";
+  if(view==="home")$("title").textContent="My Collection";
+  else $("title").innerHTML=brand(onSet?set:viewEra,"span");
   for(const id of ["count","bar","tabs","footer","star"])$(id).hidden=!onSet;
   if(view==="home"){renderHome();showValue();return}
   if(view==="era"){main.innerHTML=`<div class="list">${viewEra.sets.map(s=>setRow(ALL_SETS.get(s.id))).join("")}</div>`;showValue();return}

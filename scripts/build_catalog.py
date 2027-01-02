@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build catalog.js (every era and set, oldest first) from the free TCGdex API."""
-import json, os, urllib.request
+import hashlib, json, os, re, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 API = "https://api.tcgdex.net/v2/en"
@@ -16,6 +16,58 @@ def get(path):
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)
 
+# Sets that TCGdex has no logo for are looked up on pokemontcg.io, by name or here
+PTCG_IDS = {
+    "base1": "base1", "basep": "basep", "lc": "base6", "bog": "bp", "fut2020": "fut20",
+    "cel25cc": "cel25c", "30th": "me55", "sve": "sve", "svp": "svp",
+    "tk-ex-latia": "tk1a", "tk-ex-latio": "tk1b", "tk-ex-p": "tk2a", "tk-ex-m": "tk2b",
+}
+
+
+def simplify(name):
+    return re.sub(r"[^a-z0-9]", "", name.lower().replace("hs—", "").replace("&", "and"))
+
+
+def image_hash(url):
+    """Fingerprint of the image at url, or None if there isn't one."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "card-tracker"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            if not r.headers.get("content-type", "").startswith("image"):
+                return None
+            return hashlib.sha1(r.read()).hexdigest()
+    except Exception:
+        return None
+
+
+def ptcg_sets():
+    for attempt in range(5):  # this API often returns a 502 at first
+        try:
+            req = urllib.request.Request("https://api.pokemontcg.io/v2/sets?pageSize=250",
+                                         headers={"User-Agent": "card-tracker"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)["data"]
+        except Exception:
+            if attempt == 4:
+                raise
+            time.sleep(5)
+
+
+def find_logo(item, others):
+    """(url, fingerprint) of the first working logo for a TCGdex era or set."""
+    urls = [f"{item['logo']}.webp"] if item.get("logo") else []
+    if others:
+        by_id = {o["id"]: o for o in others}
+        by_name = {simplify(o["name"]): o for o in others}
+        match = by_id.get(PTCG_IDS.get(item["id"])) or by_name.get(simplify(item["name"]))
+        if match:
+            urls.append(match["images"]["logo"])
+    for url in urls:
+        digest = image_hash(url)
+        if digest:
+            return url, digest
+    return None
+
 
 def main():
     with ThreadPoolExecutor(8) as pool:
@@ -23,6 +75,13 @@ def main():
                                [s for s in get("/series") if s["id"] not in SKIP_ERAS]))
         ids = [x["id"] for s in series for x in s["sets"] if x["id"] not in SKIP_SETS]
         details = dict(zip(ids, pool.map(lambda i: get(f"/sets/{i}"), ids)))
+        others = ptcg_sets()
+        set_logos = dict(zip(ids, pool.map(lambda i: find_logo(details[i], others), ids)))
+        era_logos = dict(zip([s["id"] for s in series], pool.map(lambda s: find_logo(s, None), series)))
+
+    # When two sets share one picture, the app prints the name under it too
+    digests = [logo[1] for logo in set_logos.values() if logo]
+    shared = {d for d in digests if digests.count(d) > 1}
 
     eras = []
     for s in series:
@@ -32,11 +91,21 @@ def main():
             if not d or not d["cards"]:
                 continue
             app_id, total = BUILT_IN.get(d["id"], (d["id"], len(d["cards"])))
-            sets.append({"id": app_id, "name": d["name"], "date": d["releaseDate"], "total": total})
+            entry = {"id": app_id, "name": d["name"], "date": d["releaseDate"], "total": total}
+            logo = set_logos[d["id"]]
+            if logo:
+                entry["logo"] = logo[0]
+                subset = re.search(r"Trainer Gallery|Shiny Vault|Galarian Gallery|Promos|Energy|Classic", d["name"])
+                if logo[1] in shared or subset:
+                    entry["named"] = True
+            sets.append(entry)
         if not sets:
             continue
         sets.sort(key=lambda x: x["date"])
-        eras.append({"id": s["id"], "name": s["name"], "other": s["id"] in OTHER_ERAS, "sets": sets})
+        era = {"id": s["id"], "name": s["name"], "other": s["id"] in OTHER_ERAS, "sets": sets}
+        if era_logos[s["id"]]:
+            era["logo"] = era_logos[s["id"]][0]
+        eras.append(era)
     eras.sort(key=lambda e: (e["other"], e["sets"][0]["date"]))
 
     path = os.path.join(os.path.dirname(__file__), "..", "catalog.js")
@@ -45,7 +114,9 @@ def main():
         f.write(",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in eras))
         f.write("\n];\n")
     for e in eras:
-        print(e["name"], len(e["sets"]), e["sets"][0]["date"], "(other)" if e["other"] else "")
+        print(e["name"], "" if "logo" in e else "(no logo)",
+              "| sets without logo:", [x["name"] for x in e["sets"] if "logo" not in x],
+              "| named:", [x["name"] for x in e["sets"] if x.get("named")])
 
 
 if __name__ == "__main__":
