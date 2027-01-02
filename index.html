@@ -153,11 +153,17 @@
   .tl-track{position:relative;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:0 calc(50% - var(--w)/2);scrollbar-width:none;cursor:grab}
   .tl-track::-webkit-scrollbar{display:none}
   .tl-track.drag{cursor:grabbing;scroll-snap-type:none}
-  .tl-item{flex:0 0 var(--w);display:grid;grid-template-rows:170px 64px 170px;padding:14px 0;scroll-snap-align:center;text-decoration:none;color:var(--text);-webkit-user-drag:none;user-select:none}
-  .tl-card{grid-row:1;align-self:end;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 8px;padding:16px 12px 14px;text-align:center;border-radius:20px;border:1px solid hsl(var(--h) 70% 70% / .2);background:linear-gradient(180deg,hsl(var(--h) 60% 40% / .16),rgba(255,255,255,.025));opacity:.45;transform:scale(.86);transform-origin:bottom center;transition:opacity .35s,transform .45s cubic-bezier(.2,.9,.3,1.3),box-shadow .35s,border-color .35s}
-  .tl-card::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:26px;margin-left:-1px;background:linear-gradient(hsl(var(--h) 80% 62% / .7),hsl(var(--h) 80% 62% / .15))}
-  .tl-item:nth-child(even) .tl-card{grid-row:3;align-self:start;transform-origin:top center}
-  .tl-item:nth-child(even) .tl-card::after{top:auto;bottom:100%;transform:scaleY(-1)}
+  .tl-item{flex:0 0 var(--w);display:grid;grid-template-rows:170px 64px 170px;padding:14px 0;scroll-snap-align:center;user-select:none}
+  .tl-slot{grid-row:1;align-self:end;position:relative;margin:0 8px;opacity:.45;transform:scale(.86);transform-origin:bottom center;transition:opacity .35s,transform .45s cubic-bezier(.2,.9,.3,1.3)}
+  .tl-slot::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:26px;margin-left:-1px;background:linear-gradient(hsl(var(--h) 80% 62% / .7),hsl(var(--h) 80% 62% / .15))}
+  .tl-item:nth-child(even) .tl-slot{grid-row:3;align-self:start;transform-origin:top center}
+  .tl-item:nth-child(even) .tl-slot::after{top:auto;bottom:100%;transform:scaleY(-1)}
+  .tl-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 12px 14px;text-align:center;text-decoration:none;color:var(--text);-webkit-user-drag:none;border-radius:20px;border:1px solid hsl(var(--h) 70% 70% / .2);background:linear-gradient(180deg,hsl(var(--h) 60% 40% / .16),rgba(255,255,255,.025));transition:box-shadow .35s,border-color .35s}
+  .tl-card i{display:block;width:100%;height:3px;margin-top:6px;border-radius:99px;background:var(--card-hi);overflow:hidden}
+  .tl-card i em{display:block;height:100%;background:var(--have)}
+  .tl-slot>.star{position:absolute;top:8px;right:8px;width:32px;height:32px;background:rgba(10,12,17,.6)}
+  .tl-slot>.star.on{background:rgba(40,32,4,.85)}
+  .tl-slot:has(.star) .tl-card{padding-top:38px}
   .tl-card .logo{height:72px}
   .tl-card b{display:flex;align-items:center;min-height:72px;font-size:17px}
   .tl-card span{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -172,7 +178,8 @@
   @keyframes tl-pulse{0%{box-shadow:0 0 0 0 hsl(var(--h) 90% 66% / .55)}100%{box-shadow:0 0 0 16px hsl(var(--h) 90% 66% / 0)}}
   .tl-date{grid-row:3;align-self:start;text-align:center;font-size:13px;font-weight:800;letter-spacing:.08em;color:hsl(var(--h) 70% 72%);opacity:.6;transition:opacity .3s}
   .tl-item:nth-child(even) .tl-date{grid-row:1;align-self:end}
-  .tl-item.on .tl-card{opacity:1;transform:scale(1);border-color:hsl(var(--h) 85% 65% / .65);box-shadow:0 18px 44px hsl(var(--h) 80% 45% / .28)}
+  .tl-item.on .tl-slot{opacity:1;transform:scale(1)}
+  .tl-item.on .tl-card{border-color:hsl(var(--h) 85% 65% / .65);box-shadow:0 18px 44px hsl(var(--h) 80% 45% / .28)}
   .tl-item.on .tl-date{opacity:1}
   .tl.enter .tl-item{animation:tl-in .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 80ms)}
   @keyframes tl-in{from{opacity:0;transform:translateX(70px)}}
@@ -183,6 +190,41 @@
   .tl-dots button{flex:1;min-width:0;height:28px;padding:0 1px;border:0;background:none}
   .tl-dots button::after{content:"";display:block;height:4px;border-radius:99px;background:hsl(var(--h) 80% 62% / .3);transition:background .25s,transform .25s}
   .tl-dots button.on::after{background:hsl(var(--h) 90% 66%);transform:scaleY(2)}
+  /* Home: the timeline fills the screen */
+  body.home{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:640px}
+  body.home main{flex:1;display:flex;flex-direction:column;width:100%;max-width:none;min-height:0;padding:0 0 env(safe-area-inset-bottom)}
+  .hero{text-align:center;padding:20px 16px 0}
+  .hero h1{display:block;margin:0;font-size:clamp(28px,7vw,46px);background:linear-gradient(90deg,#ffd76a,#6ee7b7,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{margin:6px 0 0;color:var(--dim);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+  body.home .tl{--w:clamp(230px,70vw,300px);flex:1;display:flex;flex-direction:column;min-height:0;margin-top:0}
+  body.home .tl-track{flex:1;min-height:0}
+  body.home .tl-item{grid-template-rows:minmax(0,1fr) 64px minmax(0,1fr)}
+  body.home .tl-card{padding:22px 14px 18px;gap:8px}
+  body.home .tl-card .logo{height:clamp(72px,13vh,120px)}
+  body.home .tl-card span{font-size:12px}
+  body.home .tl-date{font-size:15px}
+  body.home .tl-year{font-size:clamp(150px,42vw,380px)}
+  body.home .tl-nav{padding:6px 16px 20px}
+  .hero h1.mark{display:flex;flex-direction:column;align-items:center;background:none;color:var(--text)}
+  .hero h1.mark .logo{height:clamp(56px,9vh,84px);object-position:center}
+  .hero h1.mark span{font-size:24px}
+  .tl-card .logo+b{min-height:0;font-size:14px}
+  /* Shorter screens: smaller cards so nothing gets cut off */
+  @media (max-height:800px){
+    .hero{padding-top:12px}
+    body.home .tl-card{padding-top:14px;padding-bottom:10px;gap:4px}
+    body.home .tl-slot:has(.star) .tl-card{padding-top:30px}
+    body.home .tl-card .logo{height:52px}
+    body.home .tl-card b:first-child{min-height:52px}
+    body.home .tl-nav{padding-bottom:10px}
+  }
+  .nav-link{text-decoration:none;display:flex;align-items:center}
+  .profile-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 16px 0;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+  .profile-card b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+  .profile-card span{display:block;margin-top:2px;font-size:12px;color:var(--dim)}
+  .profile-card div{min-width:0}
+  .profile-card button{flex-shrink:0;border:1px solid var(--line);background:var(--card-hi);color:var(--text);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700}
+  .hint a{color:var(--accent)}
   @media (prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -190,14 +232,14 @@
 <nav class="nav">
   <div class="top">
     <button class="back" id="back"></button>
-    <button class="account" id="account" hidden></button>
+    <a class="account nav-link" id="account" href="#/profile">Profile</a>
     <button class="star" id="star" aria-label="Collecting this set">★</button>
   </div>
 </nav>
-<header>
+<header id="head">
   <h1><span id="title"></span> <small id="count"></small></h1>
   <div class="bar" id="bar"><div id="fill"></div></div>
-  <div class="value"><span>Collection value<b id="value"></b></span><span id="value-note"></span></div>
+  <div class="value" id="value-box"><span>Collection value<b id="value"></b></span><span id="value-note"></span></div>
 </header>
 <p class="sync" id="sync"></p>
 <div class="toolbar" id="toolbar">
@@ -352,44 +394,49 @@ function setRow(s){
     <i><em style="width:${Math.min(100,have/s.total*100)}%"></em></i>
   </a>${starButton(s.id)}</div>`;
 }
-function eraRow(era){
-  const first=year(era.sets[0].date),last=year(era.sets.at(-1).date);
-  return `<div class="row"><a href="#/era/${encodeURIComponent(era.id)}">
-    ${brand(era,"b")}<span>${first===last?first:`${first}–${last}`} · ${era.sets.length} set${era.sets.length>1?"s":""}</span>
-  </a></div>`;
-}
 // ── Era timeline ───────────────────────────────────────────────
-let tlAt=0,tlSeen=false; // which era is centred; has the intro animation played
-function timeline(eras){
+const tlAt=new Map(); // which item is centred on each timeline already visited
+// items: {href, card (HTML), date, year, star (set id, optional)}
+function showTimeline(key,hero,items){
   // Colour ages from warm gold (oldest) to cool violet (newest)
-  const hue=i=>Math.round(35+i*(245/Math.max(1,eras.length-1)));
-  return `<div class="tl${tlSeen?"":" enter"}" id="tl">
+  const hue=i=>Math.round(35+i*(245/Math.max(1,items.length-1)));
+  const html=`<div class="hero">${hero}</div><div class="tl" id="tl">
     <div class="tl-year" id="tl-year" aria-hidden="true"></div>
-    <div class="tl-track" id="tl-track">${eras.map((era,i)=>{
-      const first=year(era.sets[0].date),last=year(era.sets.at(-1).date);
-      return `<a class="tl-item" style="--h:${hue(i)};--i:${Math.min(i,6)}" data-year="${first}" href="#/era/${encodeURIComponent(era.id)}" draggable="false">
-        <div class="tl-card">${brand(era,"b")}<span>${first===last?first:`${first}–${last}`} · ${era.sets.length} set${era.sets.length>1?"s":""}</span></div>
+    <div class="tl-track" id="tl-track">${items.map((x,i)=>`<div class="tl-item" style="--h:${hue(i)};--i:${Math.min(i,6)}" data-year="${x.year}">
+        <div class="tl-slot"><a class="tl-card" href="${x.href}" draggable="false">${x.card}</a>${x.star?`<button class="star" data-star="${x.star}" aria-label="Collecting this set">★</button>`:""}</div>
         <div class="tl-axis"><div class="tl-node"></div></div>
-        <div class="tl-date">${first}</div>
-      </a>`}).join("")}</div>
+        <div class="tl-date">${x.date}</div>
+      </div>`).join("")}</div>
     <div class="tl-nav">
-      <button id="tl-prev" aria-label="Earlier era">‹</button>
-      <div class="tl-dots">${eras.map((era,i)=>`<button style="--h:${hue(i)}" data-i="${i}" aria-label="${esc(era.name)}"></button>`).join("")}</div>
-      <button id="tl-next" aria-label="Later era">›</button>
+      <button id="tl-prev" aria-label="Earlier">‹</button>
+      <div class="tl-dots">${items.map((x,i)=>`<button style="--h:${hue(i)}" data-i="${i}" aria-label="${x.date}"></button>`).join("")}</div>
+      <button id="tl-next" aria-label="Later">›</button>
     </div>
   </div>`;
+  // A sync or a tap on a star redraws the page; leave an unchanged timeline alone
+  if($("tl")?.dataset.key!==key||main.tlHtml!==html){
+    const firstVisit=!tlAt.has(key);
+    main.innerHTML=html;main.tlHtml=html;
+    $("tl").dataset.key=key;
+    $("tl").classList.toggle("enter",firstVisit);
+    startTimeline(key);
+  }
+  main.querySelectorAll("[data-star]").forEach(b=>{
+    const on=isCollecting(b.dataset.star);
+    b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);
+  });
 }
-function startTimeline(){
+function startTimeline(key){
+  let at=tlAt.get(key)||0;
   const box=$("tl"),track=$("tl-track"),label=$("tl-year");
   const items=[...track.children],dots=[...box.querySelectorAll(".tl-dots button")];
-  tlSeen=true;
   const leftOf=i=>items[i].offsetLeft-(track.clientWidth-items[i].offsetWidth)/2;
   const go=i=>track.scrollTo({left:leftOf(Math.max(0,Math.min(items.length-1,i))),behavior:"smooth"});
   function mark(){
     const mid=track.scrollLeft+track.clientWidth/2;
     let on=0,best=Infinity;
     items.forEach((el,i)=>{const d=Math.abs(el.offsetLeft+el.offsetWidth/2-mid);if(d<best){best=d;on=i}});
-    tlAt=on;
+    at=on;tlAt.set(key,on);
     items.forEach((el,i)=>{el.classList.toggle("on",i===on);el.classList.toggle("past",i<on)});
     dots.forEach((d,i)=>d.classList.toggle("on",i===on));
     $("tl-prev").disabled=on===0;$("tl-next").disabled=on===items.length-1;
@@ -399,27 +446,27 @@ function startTimeline(){
       label.classList.remove("tick");void label.offsetWidth;label.classList.add("tick");
     }
   }
-  track.scrollLeft=leftOf(Math.min(tlAt,items.length-1));
+  track.scrollLeft=leftOf(Math.min(at,items.length-1));
   mark();
   track.addEventListener("scroll",()=>requestAnimationFrame(mark),{passive:true});
-  $("tl-prev").onclick=()=>go(tlAt-1);
-  $("tl-next").onclick=()=>go(tlAt+1);
+  $("tl-prev").onclick=()=>go(at-1);
+  $("tl-next").onclick=()=>go(at+1);
   dots.forEach(d=>d.onclick=()=>go(Number(d.dataset.i)));
   track.addEventListener("keydown",e=>{
     const step={ArrowLeft:-1,ArrowRight:1}[e.key];
     if(!step)return;
-    e.preventDefault();go(tlAt+step);items[Math.max(0,Math.min(items.length-1,tlAt+step))].focus({preventScroll:true});
+    e.preventDefault();go(at+step);items[Math.max(0,Math.min(items.length-1,at+step))].querySelector("a").focus({preventScroll:true});
   });
   // A mouse wheel steps through the eras; at either end the page scrolls as usual
   let wheel=0,wait=0;
   track.addEventListener("wheel",e=>{
     if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
     const step=Math.sign(e.deltaY);
-    if((step<0&&tlAt===0)||(step>0&&tlAt===items.length-1))return;
+    if((step<0&&at===0)||(step>0&&at===items.length-1))return;
     e.preventDefault();
     wheel+=e.deltaY;
     if(Math.abs(wheel)<40||Date.now()<wait)return;
-    wheel=0;wait=Date.now()+280;go(tlAt+step);
+    wheel=0;wait=Date.now()+280;go(at+step);
   },{passive:false});
   // Drag with a mouse (touch screens already swipe)
   let from=null,moved=false;
@@ -438,23 +485,49 @@ function startTimeline(){
     if(!from)return;
     from=null;
     if(!moved)return;
-    mark();go(tlAt);
+    mark();go(at);
     setTimeout(()=>track.classList.remove("drag"),350);
   };
   track.addEventListener("pointerup",drop);
   track.addEventListener("pointercancel",drop);
-  // Letting go of a drag shouldn't open the era under the pointer
-  track.addEventListener("click",e=>{if(moved){e.preventDefault();moved=false}});
+  // Letting go of a drag shouldn't open or star whatever is under the pointer
+  track.addEventListener("click",e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}});
 }
 
+const span=era=>{const a=year(era.sets[0].date),b=year(era.sets.at(-1).date);return a===b?a:`${a}–${b}`};
+const count=(n,word)=>`${n} ${word}${n===1?"":"s"}`;
 function renderHome(){
+  const eras=CATALOG.filter(e=>!e.other); // side releases will get their own home later
+  const first=year(eras[0].sets[0].date),last=year(eras.at(-1).sets.at(-1).date);
+  showTimeline("eras",`<h1>Through the ages</h1><p>${first} – ${last} · ${eras.length} eras</p>`,
+    eras.map(era=>({
+      href:`#/era/${encodeURIComponent(era.id)}`,
+      card:`${brand(era,"b")}<span>${span(era)} · ${count(era.sets.length,"set")}</span>`,
+      date:year(era.sets[0].date),year:year(era.sets[0].date)
+    })));
+}
+function renderEra(){
+  showTimeline(`era:${viewEra.id}`,`<h1 class="mark">${brand(viewEra,"span")}</h1><p>${span(viewEra)} · ${count(viewEra.sets.length,"set")}</p>`,
+    viewEra.sets.map(({id})=>{
+      const x=ALL_SETS.get(id),have=ownedIn(x).size;
+      return {
+        href:`#/set/${encodeURIComponent(id)}`,
+        card:`${brand(x,"b")}<span>${have} / ${x.total} cards</span><i><em style="width:${Math.min(100,have/x.total*100)}%"></em></i>`,
+        date:monthYear(x.date),year:year(x.date),star:id
+      };
+    }));
+}
+function renderProfile(){
   const mine=[...ALL_SETS.values()].filter(s=>isCollecting(s.id)).sort((a,b)=>a.date.localeCompare(b.date));
-  main.innerHTML=heading("My Sets")+
+  const who=Account.user;
+  // Sign-in is only offered where the server supports accounts
+  const account=who||Account.available?`<div class="profile-card">
+      <div><b>${who?esc(who):"Not signed in"}</b><span>${who?"Your collection is saved to your account.":"Sign in to see your collection on any device."}</span></div>
+      <button data-account>${who?"Sign out":"Sign in"}</button>
+    </div>`:"";
+  main.innerHTML=account+heading("My Sets")+
     (mine.length?`<div class="list">${mine.map(setRow).join("")}</div>`
-      :`<p class="hint">Tap ★ on a set to keep it here.</p>`)+
-    heading("Through the ages")+timeline(CATALOG.filter(e=>!e.other))+
-    heading("Other collections")+`<div class="list">${CATALOG.filter(e=>e.other).map(eraRow).join("")}</div>`;
-  startTimeline();
+      :`<p class="hint">Tap ★ on a set to keep it here. <a href="#/">Find a set on the timeline</a></p>`);
 }
 
 function renderCards(){
@@ -483,20 +556,27 @@ function renderCards(){
 
 function render(){
   const onSet=view==="set";
-  $("back").textContent=view==="home"?"Card Tracker":onSet?`‹ ${set.era.name}`:"‹ All eras";
-  $("back").disabled=view==="home";
-  if(view==="home")$("title").textContent="My Collection";
-  else $("title").innerHTML=brand(onSet?set:viewEra,"span");
+  const home=view==="home";
+  const onTimeline=home||view==="era";
+  document.body.classList.toggle("home",onTimeline);
+  $("back").textContent=home?"Card Tracker":onSet?`‹ ${fromProfile?"Profile":set.era.name}`:"‹ Timeline";
+  $("back").disabled=home;
+  $("account").textContent=Account.user||"Profile";
+  $("account").hidden=view==="profile";
+  $("head").hidden=onTimeline;
+  if(view==="profile")$("title").textContent="My Collection";
+  else if(onSet)$("title").innerHTML=brand(set,"span");
   for(const id of ["count","bar","toolbar","footer","star"])$(id).hidden=!onSet;
-  if(view==="home"){renderHome();showValue();return}
-  if(view==="era"){main.innerHTML=`<div class="list">${viewEra.sets.map(s=>setRow(ALL_SETS.get(s.id))).join("")}</div>`;showValue();return}
+  if(home){renderHome();return}
+  if(view==="profile"){renderProfile();showValue();return}
+  if(view==="era"){renderEra();return}
   $("star").classList.toggle("on",isCollecting(setId));
   $("star").setAttribute("aria-pressed",isCollecting(setId));
   renderCards();progress();
 }
 
-// ── Routing: #/  #/era/<id>  #/set/<id> ────────────────────────
-let routeRequest=0;
+// ── Routing: #/  #/era/<id>  #/set/<id>  #/profile ─────────────
+let routeRequest=0,fromProfile=false;
 async function route(){
   const request=++routeRequest;
   const [,kind,raw]=location.hash.split("/");
@@ -506,7 +586,8 @@ async function route(){
   const era=kind==="era"&&CATALOG.find(e=>e.id===id);
   const next=kind==="set"&&ALL_SETS.get(id);
   set=null;setId=null;cards=[];byId=new Map();owned=new Set();values={};
-  if(!next){view=era?"era":"home";viewEra=era||null;render();return}
+  if(!next){view=era?"era":kind==="profile"?"profile":"home";viewEra=era||null;render();return}
+  fromProfile=view==="profile"; // so Back returns there
   view="set";set=next;setId=id;
   filter="all";
   document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.f===filter));
@@ -522,12 +603,13 @@ async function route(){
     if(request===routeRequest)main.innerHTML=`<div class="empty">Couldn't load this set. Check your connection and try again.</div>`;
   }
 }
-$("back").onclick=()=>{location.hash=view==="set"?`#/era/${encodeURIComponent(set.era.id)}`:"#/"};
+$("back").onclick=()=>{location.hash=view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
 $("star").onclick=()=>toggleCollecting(setId);
 
 main.addEventListener("click",e=>{
   const star=e.target.closest("[data-star]");
   if(star){toggleCollecting(star.dataset.star);return}
+  if(e.target.closest("[data-account]")){openAccount();return}
   const el=e.target.closest(".c");if(!el)return;
   const c=byId.get(el.dataset.id);
   if(e.target.closest(".meta")){openPricing(c.id);return;}
@@ -704,9 +786,6 @@ async function openPricing(id,force){
 }
 
 // ── Account ────────────────────────────────────────────────────
-const accountButton=document.getElementById("account");
-accountButton.onclick=openAccount;
-
 function openAccount(){
   sheetRequest++; // stop a late price reply replacing this
   overlay.classList.add("show");
@@ -752,8 +831,6 @@ function openAccount(){
 window.addEventListener("hashchange",route);
 route();
 Account.start(()=>{
-  accountButton.hidden=!Account.available;
-  accountButton.textContent=Account.user||"Sign in";
   $("sync").textContent=Account.status;
   readOwned();
   // Leave the "loading" or error message alone until the cards arrive
