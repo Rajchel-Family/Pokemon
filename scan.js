@@ -43,11 +43,9 @@ async function readCard(image) {
   client ||= new Anthropic({ timeout: 60000, maxRetries: 1 });
   let r;
   try {
-    r = await client.beta.messages.create({
-      model: "claude-opus-5-6",
+    r = await client.messages.create({
+      model: "claude-haiku-5-5", // the cheapest model
       max_tokens: 8000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{
         role: "user",
