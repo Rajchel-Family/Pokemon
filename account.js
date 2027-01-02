@@ -201,6 +201,14 @@ const Account = (() => {
     return true;
   }
 
+  async function deleteAccount(password) {
+    await chain; // let anything being saved finish first
+    await api("/api/delete-account", { user, password });
+    for (const key of Object.keys(localStorage)) if (key.startsWith(`acct:${user}:`)) drop(key);
+    status = "";
+    setUser(null);
+  }
+
   function start(callback) {
     onChange = callback;
     onChange();
@@ -210,7 +218,7 @@ const Account = (() => {
   }
 
   return {
-    start, record, recordQty, recordValue, recordCollecting, push, signIn, signOut, storageKey,
+    start, record, recordQty, recordValue, recordCollecting, push, signIn, signOut, deleteAccount, storageKey,
     get user() { return user; },
     get admin() { return !!user && admin; },
     get available() { return available; },

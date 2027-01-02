@@ -140,6 +140,9 @@
   #sheet-qty{padding-bottom:0}
   #sheet-qty:empty{display:none}
   .link{border:0;background:none;color:var(--accent);font-size:13px;font-weight:700;text-decoration:underline;padding:6px}
+  .links{display:flex;justify-content:center;align-items:center;gap:18px;margin:22px 16px 0;font-size:13px}
+  .links a{color:var(--dim)}
+  .form button.danger{background:var(--need);border-color:var(--need);color:#2a0a0a}
   .empty{padding:56px 24px;text-align:center;color:var(--dim);font-size:14px}
 
   /* Card details */
@@ -394,7 +397,7 @@
   <button id="exp">Copy need-list</button>
   <button id="rst">Reset</button>
 </footer>
-<p class="legal" id="legal">ThruThePages is an unofficial fan app. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK or The Pokémon Company. Pokémon names, card images and logos belong to their owners.</p>
+<p class="legal" id="legal">ThruThePages is an unofficial fan app. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK or The Pokémon Company. Pokémon names, card images and logos belong to their owners. <a href="/privacy" style="color:inherit">Privacy policy</a></p>
 <button class="fab" id="scan-open" aria-label="Scan a card" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
 <!-- Outside main, so redrawing the page can't lose a photo being taken -->
 <input class="file" type="file" id="scan-camera" accept="image/*" capture="environment">
@@ -693,9 +696,10 @@ function renderProfile(){
       <button data-account>${who?"Sign out":"Sign in"}</button>
     </div>`:"";
   const admin=Account.admin?`<div class="profile-card"><div><b>Admin</b><span>Users and usage</span></div><a class="pill" href="#/admin">Dashboard</a></div>`:"";
+  const links=`<p class="links"><a href="/privacy">Privacy policy</a>${who?`<button class="link" data-delete>Delete account</button>`:""}</p>`;
   main.innerHTML=account+admin+heading("My Sets")+
     (mine.length?`<div class="list">${mine.map(setRow).join("")}</div>`
-      :`<p class="hint">Tap ★ on a set to keep it here. <a href="#/">Find a set on the timeline</a></p>`);
+      :`<p class="hint">Tap ★ on a set to keep it here. <a href="#/">Find a set on the timeline</a></p>`)+links;
 }
 
 function renderCards(){
@@ -926,6 +930,7 @@ main.addEventListener("click",e=>{
   const star=e.target.closest("[data-star]");
   if(star){toggleCollecting(star.dataset.star);return}
   if(e.target.closest("[data-account]")){openAccount();return}
+  if(e.target.closest("[data-delete]")){openDelete();return}
   const el=e.target.closest(".c");if(!el)return;
   const c=byId.get(el.dataset.id);
   if(e.target.closest(".meta")){openPricing(c.id);return;}
@@ -1269,7 +1274,7 @@ function renderScan(){
   const photo=shot?`<img class="shot" src="${shot}" alt="Your photo">`:"";
   const scroll=main.querySelector(".others")?.scrollLeft;
   main.innerHTML=`<div class="scan">${
-    state===""?`<p>Lay one card flat in good light and fill the frame, with the number in the bottom corner readable. The photo is sent to an AI service to be read.</p>${buttons}`
+    state===""?`<p>Lay one card flat in good light and fill the frame, with the number in the bottom corner readable. The photo is sent to an AI service to be read. <a href="/privacy" style="color:var(--accent)">Privacy</a></p>${buttons}`
     :state==="busy"?`${photo}<p role="status">Reading your card…</p>`
     :error?`${photo}<p role="alert">${esc(error)}</p>${buttons}`
     :matches.length?`${scanResult()}${buttons}`
@@ -1297,6 +1302,36 @@ function openAccount(){
   };
 }
 
+function openDelete(){
+  sheetRequest++;
+  overlay.classList.add("show");
+  sheet.classList.add("show");
+  sheetBody.innerHTML=`<form class="form" id="delete">
+      <h2>Delete your account?</h2>
+      <p>This permanently removes <b>${esc(Account.user)}</b>, your collection and your usage history. It can't be undone.</p>
+      <input name="password" type="password" placeholder="Your password" autocomplete="current-password" required>
+      <button class="danger">Delete my account</button>
+      <button type="button" data-cancel>Cancel</button>
+      <p class="msg" id="msg" role="alert"></p>
+    </form>`;
+  const form=document.getElementById("delete");
+  form.querySelector("[data-cancel]").onclick=closeSheet;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const msg=document.getElementById("msg"),button=form.querySelector(".danger");
+    msg.textContent="";button.disabled=true;
+    try{
+      await Account.deleteAccount(form.password.value);
+      closeSheet();
+      location.hash="#/";
+      alert("Your account has been deleted.");
+    }catch(err){
+      msg.textContent=err.status?err.message:"Can't reach the server.";
+      button.disabled=false;
+    }
+  };
+}
+
 // A page of its own for signing in or creating an account
 function renderSignin(){
   if(signingIn)return;
@@ -1310,6 +1345,7 @@ function renderSignin(){
     <button class="primary" value="login">Sign in</button>
     <button value="signup">Create account</button>
     <p class="msg" id="msg" role="alert"></p>
+    <p class="links"><a href="/privacy">Privacy policy</a></p>
   </form>`;
   const form=document.getElementById("signin");
   form.onsubmit=async e=>{
