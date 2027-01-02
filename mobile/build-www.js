@@ -6,7 +6,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 const out = path.join(__dirname, "www");
 const apiBase = process.env.API_BASE || "https://www.thruthepages.com";
-const FILES = ["index.html", "celebration30.js", "catalog.js", "account.js", "admin.js",
+const FILES = ["index.html", "celebration30.js", "catalog.js", "pictures.js", "account.js", "admin.js",
   "apple-touch-icon.png", "icon-512.png", "logo.png"];
 
 fs.rmSync(out, { recursive: true, force: true });

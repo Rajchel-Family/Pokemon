@@ -404,6 +404,7 @@
 <input class="file" type="file" id="scan-library" accept="image/*">
 <script src="celebration30.js"></script>
 <script src="catalog.js"></script>
+<script src="pictures.js"></script>
 <script src="account.js"></script>
 <script src="admin.js"></script>
 <script>
@@ -413,6 +414,8 @@ const BASE_CARDS=NAMES.map((n,i)=>{const num=i+1;return {
   group:num<=69?"Pokémon":num<=95?"Trainer":"Energy",
   img:`https://images.pokemontcg.io/base1/${num}.png`
 }});
+// TCGdex's picture server can be down, so its addresses are swapped (see pictures.js)
+for(const era of CATALOG)for(const item of [era,...era.sets])if(item.logo)item.logo=pic(item.logo);
 // Every set by id, with its era
 const ALL_SETS=new Map(CATALOG.flatMap(era=>era.sets.map(s=>[s.id,{...s,era,title:s.name,key:storeKey(s.id)}])));
 function storeKey(id){return id==="base"?"basesetOwned":id==="celebration"?"celebration30Owned":`set:${id}`}
@@ -427,7 +430,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,ch=>`&#${ch.charCodeAt(0)};`);
 
 // ── Card lists ─────────────────────────────────────────────────
 // Base Set and 30th Celebration are built in; other sets are downloaded and kept
-const loaded=new Map([["base",BASE_CARDS],["celebration",CELEBRATION30]]);
+const withPictures=list=>list.map(c=>({...c,img:pic(c.img)}));
+const loaded=new Map([["base",BASE_CARDS],["celebration",withPictures(CELEBRATION30)]]);
 const WEEK=7*24*3600*1000;
 async function fetchCards(id){
   if(loaded.has(id))return loaded.get(id);
@@ -455,6 +459,7 @@ async function fetchCards(id){
       list=cached.cards; // offline: an old copy is better than nothing
     }
   }
+  list=withPictures(list);
   loaded.set(id,list);
   return list;
 }
@@ -733,6 +738,7 @@ function renderCards(){
 const cardHash=id=>`#/card/${encodeURIComponent(setId)}/${encodeURIComponent(id)}`;
 const bigImage=src=>src
   .replace("/low.webp","/high.webp")
+  .replace(/(images\.scrydex\.com\/pokemon\/[^/]+)\/small$/,"$1/large")
   .replace(/(images\.pokemontcg\.io\/base1\/\d+)\.png$/,"$1_hires.png");
 // The extra facts come from TCGdex; each card is fetched once per visit
 const details=new Map();
@@ -1197,7 +1203,7 @@ async function runScan(file){
     const d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.error||"Something went wrong. Try again.");
     if(request!==scanRequest)return;
-    scan={state:"done",shot,read:d.read,matches:d.matches};
+    scan={state:"done",shot,read:d.read,matches:withPictures(d.matches)};
     if(d.matches.length)pickMatch(0);
   }catch(e){
     if(request!==scanRequest)return;
