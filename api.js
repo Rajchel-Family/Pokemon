@@ -314,6 +314,35 @@ const routes = {
     );
   },
 
+  // Removes the account and everything kept about it. Asks for the password again
+  "POST /api/delete-account": async (req, res) => {
+    const body = await readJson(req);
+    const user = await currentUser(req);
+    if (!user || user.username !== body.user) throw new HttpError(401, "Sign in again");
+    // Freeing this name would let the next person to take it become the owner
+    if (isOwner(user.username)) throw new HttpError(403, "The owner account can't be deleted here. Change ADMIN_USERNAME first.");
+    limit(`delete:${clientIp(req)}:${user.id}`, 8, 15);
+    const q = await db();
+    const row = (await q.query("SELECT password_hash FROM users WHERE id = $1", [user.id])).rows[0];
+    if (!row || !(await checkPassword(String(body.password || "").slice(0, 200), row.password_hash))) {
+      throw new HttpError(403, "Wrong password");
+    }
+    const client = await q.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("DELETE FROM usage_daily WHERE user_id = $1", [user.id]);
+      await client.query("DELETE FROM users WHERE id = $1", [user.id]); // takes the collection and sessions with it
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+    res.setHeader("Set-Cookie", cookie(req, "", 0));
+    return { user: null };
+  },
+
   // ?set=&card=&graded=1. Open to everyone, so it is limited by address
   "GET /api/prices": async (req) => {
     const query = new URL(req.url, "http://localhost").searchParams;
