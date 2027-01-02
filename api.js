@@ -5,6 +5,7 @@ const path = require("path");
 const { promisify } = require("util");
 const { Pool } = require("pg");
 const { scanCard } = require("./scan");
+const { cardPrices, quota } = require("./prices");
 
 const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 90;
@@ -27,7 +28,7 @@ const OWNER = String(process.env.ADMIN_USERNAME || "").trim().toLowerCase();
 const isOwner = (username) => !!OWNER && username === OWNER;
 // Claude Haiku 5.5 list price, dollars per million tokens (update with the model in scan.js)
 const TOKEN_PRICE = { input: 0.1, output: 0.5 };
-const COUNTERS = ["seconds", "scans", "tokens_in", "tokens_out", "scan_cost", "tcgdex", "pkmnprices", "pricetracker"];
+const COUNTERS = ["seconds", "scans", "tokens_in", "tokens_out", "scan_cost", "pkmnprices"]; // pkmnprices counts credits
 const MAX_ROWS = 60000; // per account: more than every card there is
 
 // Other sets' card ids are "<set id>-<number>"
@@ -174,13 +175,6 @@ async function addUsage(userId, amounts) {
     [userId, ...names.map((k) => amounts[k])]
   );
 }
-// Counting must never break the thing being counted
-async function trackPriceCalls(req, calls) {
-  if (!process.env.DATABASE_URL || !calls) return;
-  try { await addUsage((await currentUser(req))?.id || 0, calls); }
-  catch (e) { console.error("usage:", e.message); }
-}
-
 const isAdmin = (user) => !!user && (user.is_admin || isOwner(user.username));
 async function requireAdmin(req) {
   const user = await currentUser(req);
@@ -315,14 +309,30 @@ const routes = {
     );
   },
 
-  // Sent while the app is open: time on screen and price lookups since the last one
+  // ?set=&card=&graded=1. Open to everyone, so it is limited by address
+  "GET /api/prices": async (req) => {
+    const query = new URL(req.url, "http://localhost").searchParams;
+    const set = query.get("set"), card = query.get("card"), graded = query.get("graded") === "1";
+    if (!validCard(set, card)) throw new HttpError(404, "No such card");
+    limit(`prices:${clientIp(req)}`, 1500, 60);
+    if (graded) limit(`graded:${clientIp(req)}`, 100, 60);
+    const user = await currentUser(req);
+    let credits = 0;
+    try {
+      return await cardPrices({ set, card, graded, db, count: (n) => (credits += n) });
+    } finally {
+      await addUsage(user?.id || 0, { pkmnprices: credits }).catch((e) => console.error("usage:", e.message));
+    }
+  },
+
+  // Sent while the app is open: time on screen since the last one
   "POST /api/ping": async (req) => {
     const body = await readJson(req);
     const user = await currentUser(req);
     if (!user || user.username !== body.user) return {};
     limit(`ping:${user.id}`, 100, 5);
     const count = (n, max) => Math.min(max, Math.max(0, Math.floor(Number(n) || 0)));
-    await addUsage(user.id, { seconds: count(body.seconds, 90), tcgdex: count(body.tcgdex, 1000) });
+    await addUsage(user.id, { seconds: count(body.seconds, 90) });
     await (await db()).query("UPDATE users SET last_seen = now() WHERE id = $1", [user.id]);
     return {};
   },
@@ -345,6 +355,7 @@ const routes = {
         value: users.reduce((n, u) => n + u.value, 0),
       },
       all, month, guests, users,
+      quota: await quota(),
     };
   },
 
@@ -460,4 +471,4 @@ async function handleApi(req, res, pathname) {
   res.end(JSON.stringify(body));
 }
 
-module.exports = { handleApi, trackPriceCalls };
+module.exports = { handleApi };

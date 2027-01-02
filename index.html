@@ -292,6 +292,7 @@
   .rows>*>div:last-child{text-align:right;flex-shrink:0}
   .note{margin:10px 16px 0;color:var(--dim);font-size:12px;line-height:1.5}
   .rows>.note{margin:0}
+  .quota{display:flex;padding:12px 16px 0}
   .profile-card button{flex-shrink:0;border:1px solid var(--line);background:var(--card-hi);color:var(--text);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700}
   .hint a{color:var(--accent)}
   /* Phones and other tall, narrow screens: the timeline runs top to bottom */
@@ -989,57 +990,34 @@ function sheetHead(c,line,badge){
 }
 const reloadButton=()=>`<button class="sheet-reload" onclick="openPricing(sheetCard.id,true)">↻ Refresh prices</button>`;
 
-// Base Set: raw and PSA prices from the Netlify function
-function baseSheet(c,d){
-  const {prices,psa}=d;
-  return sheetHead(c,`${c.label} · Base Set${c.holo?" · Holo Rare":""}`,c.holo?"Holographic":"")+`
+function priceSheet(c,d){
+  const line=[set.subtitle,set.title].filter(Boolean).join(" ");
+  const graded=g=>priceCell(`PSA ${g}`,`psa${g}`,d[`psa${g}`]??null,true);
+  return sheetHead(c,`${esc(c.label)} · ${esc(line)}${c.holo?" · Holo Rare":""}`,c.holo?"Holographic":c.rarity)+`
     <div class="sheet-section">
       <h3>Raw Prices (TCGPlayer)</h3>
       <div class="price-row">
-        ${priceCell("NM","nm",prices?.nm??null)}
-        ${priceCell("LP","lp",prices?.lp??null)}
-        ${priceCell("MP","mp",prices?.mp??null)}
+        ${priceCell("NM","nm",d.nm??null)}${priceCell("LP","lp",d.lp??null)}${priceCell("MP","mp",d.mp??null)}
       </div>
     </div>
     <div class="sheet-section">
-      <h3>Graded (PSA · eBay)</h3>
-      <div class="graded-row">
-        ${priceCell("PSA 10","psa10",psa?.psa10??null,true)}${priceCell("PSA 9","psa9",psa?.psa9??null,true)}${priceCell("PSA 8","psa8",psa?.psa8??null,true)}
-      </div>
-      <div class="graded-row last">
-        ${priceCell("PSA 7","psa7",psa?.psa7??null,true)}${priceCell("PSA 6","psa6",psa?.psa6??null,true)}
-      </div>
+      <h3>Graded (PSA · recent eBay sales)</h3>
+      <div class="graded-row">${graded(10)}${graded(9)}${graded(8)}</div>
+      <div class="graded-row last">${graded(7)}${graded(6)}</div>
     </div>
     <div class="pick-note" id="pick-note"></div>`+reloadButton();
 }
 
-// Other sets: TCGPlayer prices via TCGdex (no key needed, no graded prices)
-function tcgdexSheet(c,d){
-  return sheetHead(c,`${esc(c.label)} · ${esc([set.subtitle,set.title].filter(Boolean).join(" "))}`,c.rarity)+`
-    <div class="sheet-section">
-      <h3>Raw Prices (TCGPlayer)</h3>
-      <div class="price-row">
-        ${priceCell("Market","market",d.market)}${priceCell("Low","low",d.low)}${priceCell("Mid","mid",d.mid)}
-      </div>
-    </div>
-    <div class="pick-note" id="pick-note"></div>`+reloadButton();
-}
-
-async function fetchPrices(c,sid=setId){
-  if(sid==="base"){
-    const r=await fetch(`/.netlify/functions/card-prices?num=${c.id}`);
-    if(!r.ok)throw new Error(r.status);
-    const d=await r.json();
-    return {prices:d.prices,psa:d.psa||{}};
+// Every price comes from the app's server. graded: PSA values too, which cost more
+async function fetchPrices(c,sid=setId,graded=false){
+  const url=`/api/prices?set=${encodeURIComponent(sid)}&card=${encodeURIComponent(c.id)}${graded?"&graded=1":""}`;
+  for(let tries=0;;tries++){
+    const r=await fetch(url);
+    if(r.ok)return r.json();
+    // Pricing a whole set can outrun the per-minute limit, so wait and carry on
+    if(r.status!==429||graded||tries>=20)throw new Error(r.status);
+    await new Promise(done=>setTimeout(done,8000));
   }
-  // A few ids already contain URL escapes (Unown "?")
-  const r=await fetch(`https://api.tcgdex.net/v2/en/cards/${c.id.includes("%")?c.id:encodeURIComponent(c.id)}`);
-  if(!r.ok)throw new Error(r.status);
-  Usage.priceLookup();
-  const t=(await r.json()).pricing?.tcgplayer||{};
-  const v=t.holofoil||t.normal||Object.values(t).find(x=>typeof x?.marketPrice==="number")||{};
-  const num=x=>typeof x==="number"?x:null;
-  return {market:num(v.marketPrice),low:num(v.lowPrice),mid:num(v.midPrice)};
 }
 
 let sheetRequest=0;
@@ -1050,20 +1028,18 @@ async function openPricing(id,force){
   const request=++sheetRequest;
   const c=byId.get(String(id));
   sheetCard=c;
-  const draw=setId==="base"?baseSheet:tcgdexSheet;
-  const cacheKey=`${setId}:${id}`;
+  const cacheKey=`${setId}:${id}:graded`;
   const hit=priceCache[cacheKey];
-  // Base Set results without PSA data are refetched, as before
-  if(!force&&hit&&(setId!=="base"||Object.keys(hit.psa).length>0)){showPrices(draw(c,hit));return;}
+  if(!force&&hit){showPrices(priceSheet(c,hit));return}
   sheetBody.innerHTML=`<div class="sheet-loading">Loading prices…</div>`;
   try{
-    const d=await fetchPrices(c);
-    priceCache[cacheKey]=d;
+    const d=await fetchPrices(c,setId,true);
+    if(!d.gradedFailed)priceCache[cacheKey]=d;
     if(request!==sheetRequest)return;
     // Bring a saved value up to date with the latest price
     const pick=values[c.id];
-    const latest=pick&&({...d.prices,...d.psa,...d}[pick[0]]);
-    showPrices(draw(c,d));
+    const latest=pick&&d[pick[0]];
+    showPrices(priceSheet(c,d));
     if(typeof latest==="number"&&latest!==pick[1]&&owned.has(c.id))setValue(c,[pick[0],latest]);
   }catch(e){
     if(request===sheetRequest)sheetBody.innerHTML=`<div class="sheet-error">Couldn't load prices. Try again.</div>`;
@@ -1071,12 +1047,12 @@ async function openPricing(id,force){
 }
 
 // ── One condition for a whole set ──────────────────────────────
-// Other sets have no graded or per-condition prices; market price is the Near Mint one
-const CONDITIONS={
-  base:[["nm","Near Mint"],["lp","Light Played"],["mp","Mod. Played"]],
-  other:[["market","Near Mint"],["mid","Mid price"],["low","Low price"]]
-};
-const conditionOf=sid=>stored("conditions",{})[sid]||"";
+const CONDITIONS=[["nm","Near Mint"],["lp","Light Played"],["mp","Mod. Played"]];
+// Choices saved before the price switch: "market" meant Near Mint; the others are gone
+function conditionOf(sid){
+  const pick=stored("conditions",{})[sid];
+  return pick==="market"?"nm":CONDITIONS.some(([v])=>v===pick)?pick:"";
+}
 const bulkNotes={}; // set id -> message under the picker
 
 // Give these cards the set's condition. replace: also change prices already picked
@@ -1096,7 +1072,7 @@ async function priceCards(s,sid,list,replace){
       try{
         const key=`${sid}:${c.id}`;
         const d=priceCache[key]||(priceCache[key]=await fetchPrices(c,sid));
-        const price=sid==="base"?d.prices?.[option]:d[option];
+        const price=d[option];
         typeof price==="number"?found.push([c,price]):failed++;
       }catch(e){failed++}
       if(++done<todo.length)note(`Pricing ${done} of ${todo.length}…`);
@@ -1118,10 +1094,9 @@ async function priceCards(s,sid,list,replace){
 }
 
 function showBulk(){
-  const options=CONDITIONS[setId==="base"?"base":"other"];
   const pick=conditionOf(setId);
   $("condition").innerHTML=`<option value="">Per card</option>`+
-    options.map(([v,label])=>`<option value="${v}">${label}</option>`).join("");
+    CONDITIONS.map(([v,label])=>`<option value="${v}">${label}</option>`).join("");
   $("condition").value=pick;
   $("bulk-note").innerHTML=bulkNotes[setId]||(pick&&!owned.size?"Cards you mark as owned will get this price.":"");
 }
@@ -1186,22 +1161,12 @@ async function runScan(file){
   if(view==="scan")renderScan();
 }
 
-async function scanPrices(m){
-  if(m.set!=="base"){
-    return fetchPrices({id:m.card},m.set);
-  }
-  let found={};
-  try{const d=await fetchPrices({id:m.card},"base");found={...d.prices,...d.psa}}catch(e){}
-  // Without the Base Set price service, fall back to TCGplayer's market price
-  if(!Object.values(found).some(v=>typeof v==="number"))found={market:(await fetchPrices({id:`base1-${m.card}`},"base1")).market};
-  return found;
-}
 function pickMatch(i){
   const current=scan,m=scan.matches[i];
   scan.pick=i;scan.price="";
   if(m.prices)return choosePrice();
   m.failed=false;
-  scanPrices(m).then(p=>{m.prices=p},()=>{m.failed=true}).then(()=>{
+  fetchPrices({id:m.card},m.set,true).then(p=>{m.prices=p},()=>{m.failed=true}).then(()=>{
     if(scan!==current)return;
     if(scan.matches[scan.pick]===m)choosePrice();
     if(view==="scan")renderScan();
@@ -1212,7 +1177,7 @@ function choosePrice(){
   const m=scan.matches[scan.pick],options=priceOptions(m);
   scan.price=options.find(o=>o===conditionOf(m.set))||options[0]||"";
 }
-const priceOptions=m=>Object.keys(LABELS).filter(o=>typeof m.prices?.[o]==="number");
+const priceOptions=m=>Object.keys(LABELS).filter(o=>o!=="market"&&typeof m.prices?.[o]==="number");
 // Saved card ids are numbers in the Base Set and text everywhere else
 const savedId=m=>m.set==="base"?Number(m.card):m.card;
 

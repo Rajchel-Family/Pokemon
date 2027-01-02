@@ -1,12 +1,12 @@
-// Time in the app and price lookups, reported for the admin dashboard
-const Usage = (() => {
+// Time in the app, reported for the admin dashboard
+(() => {
   const IDLE = 5 * 60 * 1000; // an untouched screen stops counting
-  let seconds = 0, lookups = 0, touched = Date.now(), ticked = Date.now(), soon = 0;
+  let seconds = 0, touched = Date.now(), ticked = Date.now();
 
   function send() {
-    if (!Account.user) { seconds = lookups = 0; return; }
-    const body = JSON.stringify({ user: Account.user, seconds: Math.round(seconds), tcgdex: lookups });
-    seconds = lookups = 0;
+    if (!Account.user) { seconds = 0; return; }
+    const body = JSON.stringify({ user: Account.user, seconds: Math.round(seconds) });
+    seconds = 0;
     fetch("/api/ping", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true })
       .catch(() => {});
   }
@@ -29,9 +29,6 @@ const Usage = (() => {
     else ticked = touched = Date.now();
   });
   addEventListener("load", send); // marks the user as seen
-
-  // Lookups are sent shortly after they happen, in one batch
-  return { priceLookup: () => { lookups++; clearTimeout(soon); soon = setTimeout(send, 5000); } };
 })();
 
 // ── Dashboard ──────────────────────────────────────────────────
@@ -46,9 +43,20 @@ const stat = (label, value, note) => `<div><dt>${label}</dt><dd>${value}${note ?
 const apiStats = (u) =>
   stat("AI scans", many(u.scans), `${many(u.tokens_in + u.tokens_out)} tokens`) +
   stat("AI cost (est.)", dollars(u.scan_cost)) +
-  stat("TCGdex lookups", many(u.tcgdex), "free") +
-  stat("pkmnprices calls", many(u.pkmnprices)) +
-  stat("Price Tracker calls", many(u.pricetracker));
+  stat("PkmnPrices credits", many(u.pkmnprices));
+
+function quotaHtml(q) {
+  if (!q || q.error) return `<p class="note">${esc(q?.error || "Not available.")}</p>`;
+  const share = q.limit ? Math.min(100, (q.used / q.limit) * 100) : 0;
+  const resets = q.resets ? new Date(q.resets).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  return `<div class="quota">
+      <div class="bar" role="img" aria-label="${Math.round(share)}% of today's credits used"><div style="width:${share}%;${share >= 80 ? "background:var(--need)" : ""}"></div></div>
+    </div><dl class="stats">
+      ${stat("Used today", many(q.used), `${share > 0 && share < 1 ? "under 1" : Math.round(share)}% of ${many(q.limit)}`)}
+      ${stat("Left today", many(q.remaining), resets && `resets ${resets}`)}
+      ${stat("Plan", esc(String(q.plan || "").replace(/^./, (c) => c.toUpperCase())))}
+    </dl>`;
+}
 
 function overviewHtml(d) {
   const t = d.totals;
@@ -60,9 +68,10 @@ function overviewHtml(d) {
       ${stat("Cards collected", many(t.cards), t.users ? `${many(Math.round(t.cards / t.users))} per user` : "")}
       ${stat("Collection value", fmt(t.value))}
     </dl>
+    ${heading("PkmnPrices daily credits")}${quotaHtml(d.quota)}
     ${heading("API use, last 30 days")}<dl class="stats">${apiStats(d.month)}</dl>
     ${heading("API use, all time")}<dl class="stats">${apiStats(d.all)}</dl>
-    <p class="note">Signed-out visitors: ${many(d.guests.pkmnprices)} pkmnprices and ${many(d.guests.pricetracker)} Price Tracker calls (included above). Usage is counted from when this dashboard was added.</p>
+    <p class="note">Signed-out visitors: ${many(d.guests.pkmnprices)} PkmnPrices credits (included above). Usage is counted from when this dashboard was added.</p>
     ${heading("Users")}<div class="rows">${d.users.map((u) => `<a href="#/admin/${u.id}">
       <div><b>${esc(u.username)}${u.owner ? " · owner" : u.admin ? " · admin" : ""}</b><span>${many(u.cards)} cards · ${duration(u.seconds)} · seen ${when(u.seen)}</span></div>
       <div><b>${many(u.scans)} scans</b><span>${dollars(u.scan_cost)}</span></div></a>`).join("")}</div>`;
@@ -82,7 +91,7 @@ function userHtml(d) {
     ${heading("Cards by set")}<div class="rows">${d.sets.map((s) => `<div><div><b>${esc(ALL_SETS.get(s.set)?.title || s.set)}</b></div><div>${many(s.cards)}</div></div>`).join("") || `<p class="note">No cards yet.</p>`}</div>
     ${heading("Last 30 days")}<div class="rows">${d.days.map((x) => `<div>
       <div><b>${when(`${x.date}T12:00:00`)}</b><span>${duration(x.seconds)} in app</span></div>
-      <div><b>${many(x.scans)} scans · ${dollars(x.scan_cost)}</b><span>${many(x.tcgdex)} TCGdex · ${many(x.pkmnprices)} pkmn · ${many(x.pricetracker)} tracker</span></div></div>`).join("") || `<p class="note">Nothing recorded yet.</p>`}</div>`;
+      <div><b>${many(x.scans)} scans · ${dollars(x.scan_cost)}</b><span>${many(x.pkmnprices)} price credits</span></div></div>`).join("") || `<p class="note">Nothing recorded yet.</p>`}</div>`;
 }
 
 // Draws what is already loaded at once; fetches again on each new visit

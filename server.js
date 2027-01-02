@@ -1,9 +1,8 @@
-// Web server for Railway: serves the app and runs the price function.
+// Web server for Railway: serves the app and its API.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { handler } = require("./netlify/functions/card-prices");
-const { handleApi, trackPriceCalls } = require("./api");
+const { handleApi } = require("./api");
 
 // Only these files are public
 const FILES = {
@@ -16,7 +15,6 @@ const FILES = {
   "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"],
   "/icon-512.png": ["icon-512.png", "image/png"],
   "/logo.png": ["logo.png", "image/png"],
-  "/prices.json": ["prices.json", "application/json"],
 };
 
 const server = http.createServer(async (req, res) => {
@@ -24,14 +22,6 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
 
     if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url.pathname);
-
-    // Same path as on Netlify, so the app needs no changes
-    if (url.pathname === "/.netlify/functions/card-prices") {
-      const r = await handler({ queryStringParameters: Object.fromEntries(url.searchParams) });
-      await trackPriceCalls(req, r.calls);
-      res.writeHead(r.statusCode, { "Content-Type": "application/json", ...r.headers });
-      return res.end(r.body);
-    }
 
     const file = Object.hasOwn(FILES, url.pathname) && FILES[url.pathname];
     if (!file) {
