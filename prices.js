@@ -87,20 +87,38 @@ const plain = (s) => String(s || "").normalize("NFD").toLowerCase().replace(/[^a
 const setKey = (s) => plain(String(s || "").replace(/^[^:]{1,10}:\s*/, ""));
 const cardNumber = (s) => String(s || "").split("/")[0].trim().toUpperCase().replace(/^([A-Z]*)0+(?=\d)/, "$1");
 
-// Name, number and set of one of the app's cards
+// TCGplayer's product id for the ordinary printing (not 1st Edition or Shadowless)
+function productId(d) {
+  const listed = (d.variants_detailed || []).filter((v) => v.thirdParty?.tcgplayer);
+  const plainest = listed.find((v) => !v.stamp?.length && v.subtype !== "shadowless") || listed[0];
+  // Newer cards list it on the card itself instead
+  return plainest?.thirdParty.tcgplayer || d.thirdParty?.tcgplayer ||
+    Object.values(d.pricing?.tcgplayer || {}).find((v) => v?.productId)?.productId;
+}
+
+async function tcgdex(id) {
+  const r = await fetch(`https://api.tcgdex.net/v2/en/cards/${id.includes("%") ? id : encodeURIComponent(id)}`,
+    { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new PriceError(r.status === 404 ? 404 : 502, "Couldn't look up that card.");
+  return r.json();
+}
+
+// What one of the app's cards is: name, number, set and TCGplayer id
 async function cardInfo(set, card) {
   if (set === "celebration") {
     const c = CELEBRATION.find((x) => x.id === card);
     if (!c) throw new PriceError(404, "No such card");
     const [number, total] = c.label.replace(/^CC\s*/, "").split("/");
-    return { name: c.n, number, total, set: "30th Celebration" };
+    // Cards whose picture comes from TCGplayer carry the id in its address
+    let tcgplayer = Number(/tcgplayer\.com\/.*\/(\d+)\.jpg$/.exec(c.img)?.[1]);
+    if (!tcgplayer) tcgplayer = productId(await tcgdex(card).catch(() => ({})));
+    return { name: c.n, number, total, set: "30th Celebration", tcgplayer };
   }
-  const id = set === "base" ? `base1-${card}` : card;
-  const r = await fetch(`https://api.tcgdex.net/v2/en/cards/${id.includes("%") ? id : encodeURIComponent(id)}`,
-    { signal: AbortSignal.timeout(10000) });
-  if (!r.ok) throw new PriceError(r.status === 404 ? 404 : 502, "Couldn't look up that card.");
-  const d = await r.json();
-  return { name: d.name, number: d.localId, total: d.set?.cardCount?.official, set: d.set?.name };
+  const d = await tcgdex(set === "base" ? `base1-${card}` : card);
+  return {
+    name: d.name, number: d.localId, total: d.set?.cardCount?.official, set: d.set?.name,
+    tcgplayer: productId(d),
+  };
 }
 
 // The row from a name and number search that is in the same set
@@ -124,8 +142,16 @@ function bestMatch(card, rows) {
 }
 
 async function findCard(db, set, card, count) {
-  const found = await cached(db, `map:${set}:${card}`, (d) => (d.id ? Infinity : RETRY_MISSING), async () => {
+  // "map2": matches saved before cards were looked up by TCGplayer id are redone
+  const found = await cached(db, `map2:${set}:${card}`, (d) => (d.id ? Infinity : RETRY_MISSING), async () => {
     const info = await cardInfo(set, card);
+    // The id picks out exactly one card, whatever the set is called or the card numbered
+    if (info.tcgplayer) {
+      const query = new URLSearchParams({ tcg_player_id: info.tcgplayer, language: "English" });
+      const r = await call(`/cards?${query}`, count);
+      const row = (r.data || []).find((x) => Number(x.tcg_player_id) === Number(info.tcgplayer));
+      if (row) return { id: row.id };
+    }
     const name = info.name.replace(/[δ★☆◇]/g, "").trim();
     const query = new URLSearchParams({ name, number: info.number, language: "English", per_page: "100" });
     const r = await call(`/cards?${query}`, count);
