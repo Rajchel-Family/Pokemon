@@ -277,6 +277,21 @@
   .profile-card b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis}
   .profile-card span{display:block;margin-top:2px;font-size:12px;color:var(--dim)}
   .profile-card div{min-width:0}
+  .pill{flex-shrink:0;border:1px solid var(--line);background:var(--card-hi);color:var(--text);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;text-decoration:none}
+  /* Admin dashboard */
+  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;padding:12px 16px 0;margin:0}
+  .stats div{padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);min-width:0}
+  .stats dt{color:var(--dim);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  .stats dd{margin:4px 0 0;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+  .stats small{display:block;color:var(--dim);font-size:11px;font-weight:600}
+  .rows{padding:12px 16px 0}
+  .rows>*{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:8px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:13px}
+  .rows b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+  .rows span{color:var(--dim);font-size:12px}
+  .rows>*>div{min-width:0}
+  .rows>*>div:last-child{text-align:right;flex-shrink:0}
+  .note{margin:10px 16px 0;color:var(--dim);font-size:12px;line-height:1.5}
+  .rows>.note{margin:0}
   .profile-card button{flex-shrink:0;border:1px solid var(--line);background:var(--card-hi);color:var(--text);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700}
   .hint a{color:var(--accent)}
   /* Phones and other tall, narrow screens: the timeline runs top to bottom */
@@ -377,6 +392,7 @@
 <script src="celebration30.js"></script>
 <script src="catalog.js"></script>
 <script src="account.js"></script>
+<script src="admin.js"></script>
 <script>
 const NAMES="Alakazam,Blastoise,Chansey,Charizard,Clefairy,Gyarados,Hitmonchan,Machamp,Magneton,Mewtwo,Nidoking,Ninetales,Poliwrath,Raichu,Venusaur,Zapdos,Beedrill,Dragonair,Dugtrio,Electabuzz,Electrode,Pidgeotto,Arcanine,Charmeleon,Dewgong,Dratini,Farfetch'd,Growlithe,Haunter,Ivysaur,Jynx,Kadabra,Kakuna,Machoke,Magikarp,Magmar,Nidorino,Poliwhirl,Porygon,Raticate,Seel,Wartortle,Abra,Bulbasaur,Caterpie,Charmander,Diglett,Doduo,Drowzee,Gastly,Koffing,Machop,Magnemite,Metapod,Nidoran ♂,Onix,Pidgey,Pikachu,Poliwag,Ponyta,Rattata,Sandshrew,Squirtle,Starmie,Staryu,Tangela,Voltorb,Vulpix,Weedle,Clefairy Doll,Computer Search,Devolution Spray,Impostor Professor Oak,Item Finder,Lass,Pokémon Breeder,Pokémon Trader,Scoop Up,Super Energy Removal,Defender,Energy Retrieval,Full Heal,Maintenance,PlusPower,Pokémon Center,Pokémon Flute,Pokédex,Professor Oak,Revive,Super Potion,Bill,Energy Removal,Gust of Wind,Potion,Switch,Double Colorless Energy,Fighting Energy,Fire Energy,Grass Energy,Lightning Energy,Psychic Energy,Water Energy".split(",");
 const BASE_CARDS=NAMES.map((n,i)=>{const num=i+1;return {
@@ -388,7 +404,7 @@ const BASE_CARDS=NAMES.map((n,i)=>{const num=i+1;return {
 const ALL_SETS=new Map(CATALOG.flatMap(era=>era.sets.map(s=>[s.id,{...s,era,title:s.name,key:storeKey(s.id)}])));
 function storeKey(id){return id==="base"?"basesetOwned":id==="celebration"?"celebration30Owned":`set:${id}`}
 ALL_SETS.get("celebration").subtitle="Mega Evolutions";
-let view="home",viewEra=null;
+let view="home",viewEra=null,adminUser="";
 let setId=null,set=null,cards=[],byId=new Map(),owned=new Set(),values={};
 let filter="all";
 const save=()=>{try{localStorage.setItem(Account.storageKey(set.key),JSON.stringify([...owned]))}catch(e){}};
@@ -651,7 +667,8 @@ function renderProfile(){
       <div><b>${who?esc(who):"Not signed in"}</b><span>${who?"Your collection is saved to your account.":"Sign in to see your collection on any device."}</span></div>
       <button data-account>${who?"Sign out":"Sign in"}</button>
     </div>`:"";
-  main.innerHTML=account+heading("My Sets")+
+  const admin=Account.admin?`<div class="profile-card"><div><b>Admin</b><span>Users and usage</span></div><a class="pill" href="#/admin">Dashboard</a></div>`:"";
+  main.innerHTML=account+admin+heading("My Sets")+
     (mine.length?`<div class="list">${mine.map(setRow).join("")}</div>`
       :`<p class="hint">Tap ★ on a set to keep it here. <a href="#/">Find a set on the timeline</a></p>`);
 }
@@ -759,19 +776,20 @@ function render(){
   $("back").disabled=home;
   const canScan=touch.matches&&Account.available;
   document.body.classList.toggle("can-scan",canScan);
-  $("scan-open").hidden=!canScan||onCard||view==="scan"||view==="signin";
-  $("back").setAttribute("aria-label",`Back to ${view==="signin"||view==="scan"?"the last page":onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
+  $("scan-open").hidden=!canScan||onCard||view==="scan"||view==="signin"||view==="admin";
+  $("back").setAttribute("aria-label",`Back to ${view==="signin"||view==="scan"||view==="admin"?"the last page":onCard?set.title:onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
   $("top").classList.toggle("with-star",onSet);
   $("top").classList.toggle("at-home",home);
   const who=Account.user;
   $("account").innerHTML=who?esc(who[0]):PERSON;
   $("account").classList.toggle("in",!!who);
   $("account").setAttribute("aria-label",who?`Profile: ${who}`:"Profile");
-  $("account").hidden=view==="profile"||view==="signin";
-  $("head").hidden=onTimeline||onCard||view==="signin"||view==="scan";
+  $("account").hidden=view==="profile"||view==="signin"||view==="admin";
+  $("head").hidden=onTimeline||onCard||view==="signin"||view==="scan"||view==="admin";
   $("legal").hidden=onTimeline; // the timelines fill the screen
   if(view==="profile")setTitle(`<b>My Collection</b>`);
   else if(view==="signin")setTitle(`<b>Your account</b>`);
+  else if(view==="admin")setTitle(`<b>Admin</b>`);
   else if(view==="scan")setTitle(`<b>Scan a card</b>`);
   else if(onSet||onCard)setTitle(brand(set,"b"));
   for(const id of ["count","bar","toolbar","footer","star"])$(id).hidden=!onSet;
@@ -780,26 +798,29 @@ function render(){
   if(view==="era"){renderEra();return}
   if(view==="signin"){renderSignin();return}
   if(view==="scan"){renderScan();return}
+  if(view==="admin"){renderAdmin(adminUser);return}
   if(onCard){if(cards.length)renderCard();return}
   $("star").classList.toggle("on",isCollecting(setId));
   $("star").setAttribute("aria-pressed",isCollecting(setId));
   renderCards();progress();showBulk();
 }
 
-// ── Routing: #/  #/era/<id>  #/set/<id>  #/card/<set>/<id>  #/profile  #/signin  #/scan ─────────────
+// ── Routing: #/  #/era/<id>  #/set/<id>  #/card/<set>/<id>  #/profile  #/signin  #/scan  #/admin ─────────────
 let routeRequest=0,fromProfile=false,cardId="",leftAt=null; // leftAt: where you were in a set
 async function route(){
   const request=++routeRequest;
   const [,kind,raw,rawCard]=location.hash.split("/");
   const id=raw?decodeURIComponent(raw):"";
   closeSheet();
+  // Each visit to the scanner starts fresh, and drops any scan still being read
+  if(kind==="scan"&&view!=="scan"){scan={state:""};scanRequest++}
   if(view==="set")leftAt={set:setId,y:window.scrollY};
   const wasCard=(view==="card"&&setId===id)||view==="signin";
   window.scrollTo(0,0);
   const era=kind==="era"&&CATALOG.find(e=>e.id===id);
   const next=(kind==="set"||kind==="card")&&ALL_SETS.get(id);
   set=null;setId=null;cards=[];byId=new Map();owned=new Set();values={};
-  if(!next){view=era?"era":["profile","signin","scan"].includes(kind)?kind:"home";viewEra=era||null;render();return}
+  if(!next){view=era?"era":["profile","signin","scan","admin"].includes(kind)?kind:"home";viewEra=era||null;adminUser=view==="admin"?id:"";render();return}
   const back=kind==="set"&&leftAt?.set===id&&wasCard; // returning from one of its cards
   if(view!=="card"&&view!=="signin")fromProfile=view==="profile"; // so Back returns there
   view=kind;set=next;setId=id;cardId=rawCard?decodeURIComponent(rawCard):"";
@@ -818,7 +839,7 @@ async function route(){
     if(request===routeRequest)main.innerHTML=`<div class="empty">Couldn't load this set. Check your connection and try again.</div>`;
   }
 }
-$("back").onclick=()=>{location.hash=view==="signin"?(returnTo==="#/scan"?scanFrom:returnTo)||"#/":view==="scan"?scanFrom||"#/":view==="card"?`#/set/${encodeURIComponent(setId)}`:view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
+$("back").onclick=()=>{location.hash=view==="admin"?(adminUser?"#/admin":"#/profile"):view==="signin"?(returnTo==="#/scan"?scanFrom:returnTo)||"#/":view==="scan"?scanFrom||"#/":view==="card"?`#/set/${encodeURIComponent(setId)}`:view!=="set"?"#/":fromProfile?"#/profile":`#/era/${encodeURIComponent(set.era.id)}`};
 $("star").onclick=()=>toggleCollecting(setId);
 
 // Collecting needs an account: send signed-out people to sign in, then back
@@ -1014,6 +1035,7 @@ async function fetchPrices(c,sid=setId){
   // A few ids already contain URL escapes (Unown "?")
   const r=await fetch(`https://api.tcgdex.net/v2/en/cards/${c.id.includes("%")?c.id:encodeURIComponent(c.id)}`);
   if(!r.ok)throw new Error(r.status);
+  Usage.priceLookup();
   const t=(await r.json()).pricing?.tcgplayer||{};
   const v=t.holofoil||t.normal||Object.values(t).find(x=>typeof x?.marketPrice==="number")||{};
   const num=x=>typeof x==="number"?x:null;

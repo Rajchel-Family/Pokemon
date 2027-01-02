@@ -38,7 +38,7 @@ class ScanError extends Error {
 }
 
 let client;
-async function readCard(image) {
+async function readCard(image, onUsage) {
   if (!process.env.ANTHROPIC_API_KEY) throw new ScanError(503, "Card scanning isn't set up yet.");
   client ||= new Anthropic({ timeout: 60000, maxRetries: 1 });
   let r;
@@ -59,6 +59,7 @@ async function readCard(image) {
     console.error("scan:", e.status || "", e.message);
     throw new ScanError(502, e.status === 429 ? "The scanner is busy. Try again in a minute." : "The scanner couldn't be reached. Try again.");
   }
+  await onUsage(r.usage); // billed even if the answer turns out unusable
   const out = r.content.find((b) => b.type === "text")?.text;
   if (r.stop_reason !== "end_turn" || !out) {
     console.error("scan: stopped with", r.stop_reason);
@@ -113,11 +114,11 @@ async function candidates(name) {
   return found;
 }
 
-async function scanCard(image) {
+async function scanCard(image, onUsage = () => {}) {
   if (typeof image !== "string" || image.length < 1000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) {
     throw new ScanError(400, "Bad photo");
   }
-  const read = await readCard(image);
+  const read = await readCard(image, onUsage);
   if (!read.is_pokemon_card || !read.name.trim()) return { read: null, matches: [] };
   const all = await candidates(read.name.trim());
   const matches = all

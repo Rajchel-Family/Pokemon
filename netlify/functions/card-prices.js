@@ -31,15 +31,19 @@ exports.handler = async (event) => {
 
   const pkmnKey = process.env.PKMN_API_KEY;
   const pokepriceKey = process.env.POKEPRICE_API_KEY;
+  // Requests made to the paid price services, for the admin dashboard
+  const calls = { pkmnprices: 0, pricetracker: 0 };
 
   try {
     // Step 1: resolve pkmnprices card ID + name
+    calls.pkmnprices++;
     const list = await fetchJson(
       `https://api.pkmnprices.com/v1/cards?set_id=${SET_ID}&number=${num}&per_page=1`,
       { "X-API-Key": pkmnKey }
     );
     if (!list.data?.length) {
       return {
+        calls,
         statusCode: 200,
         headers: { "Content-Type": "application/json", "Cache-Control": "max-age=3600" },
         body: JSON.stringify({ prices: {}, psa: {} }),
@@ -50,6 +54,7 @@ exports.handler = async (event) => {
     const cardName = list.data[0].name;
 
     // Step 2: fetch raw TCG prices from pkmnprices
+    calls.pkmnprices++;
     const detail = await fetchJson(
       `https://api.pkmnprices.com/v1/cards/${cardId}`,
       { "X-API-Key": pkmnKey }
@@ -66,6 +71,7 @@ exports.handler = async (event) => {
     const psa = {};
     if (pokepriceKey) {
       try {
+        calls.pricetracker++;
         const enc = encodeURIComponent(cardName);
         const pptData = await fetchJson(
           `https://www.pokemonpricetracker.com/api/v2/cards?setId=${PPT_SET_ID}&search=${enc}&includeEbay=true&limit=1`,
@@ -84,11 +90,12 @@ exports.handler = async (event) => {
     }
 
     return {
+      calls,
       statusCode: 200,
       headers: { "Content-Type": "application/json", "Cache-Control": "max-age=3600" },
       body: JSON.stringify({ prices, psa, _d: { keySet: !!pokepriceKey } }),
     };
   } catch (e) {
-    return { statusCode: 500, body: JSON.stringify({ error: "upstream error" }) };
+    return { calls, statusCode: 500, body: JSON.stringify({ error: "upstream error" }) };
   }
 };

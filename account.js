@@ -14,6 +14,7 @@ const Account = (() => {
   let user = read("account", null);
   let available = !!user;
   let status = "";
+  let admin = false; // only decides what to show; the server checks for itself
   let onChange = () => {};
   let chain = Promise.resolve();
   let seq = Date.now();
@@ -37,6 +38,7 @@ const Account = (() => {
 
   function setUser(name) {
     user = name;
+    admin = false;
     name ? write("account", name) : drop("account");
     onChange();
   }
@@ -103,6 +105,7 @@ const Account = (() => {
       return;
     }
     user = me.user;
+    admin = !!me.admin;
     write("account", user);
     const unsent = Object.entries(queue());
     const sets = new Set([...Object.keys(me.owned), ...Object.keys(me.values || {}), ...localSets(`acct:${user}:`)]);
@@ -194,6 +197,7 @@ const Account = (() => {
   return {
     start, record, recordValue, recordCollecting, push, signIn, signOut, storageKey,
     get user() { return user; },
+    get admin() { return !!user && admin; },
     get available() { return available; },
     get status() { return status; },
   };

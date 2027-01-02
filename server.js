@@ -3,7 +3,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { handler } = require("./netlify/functions/card-prices");
-const { handleApi } = require("./api");
+const { handleApi, trackPriceCalls } = require("./api");
 
 // Only these files are public
 const FILES = {
@@ -12,6 +12,7 @@ const FILES = {
   "/celebration30.js": ["celebration30.js", "text/javascript; charset=utf-8"],
   "/catalog.js": ["catalog.js", "text/javascript; charset=utf-8"],
   "/account.js": ["account.js", "text/javascript; charset=utf-8"],
+  "/admin.js": ["admin.js", "text/javascript; charset=utf-8"],
   "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"],
   "/icon-512.png": ["icon-512.png", "image/png"],
   "/logo.png": ["logo.png", "image/png"],
@@ -27,6 +28,7 @@ const server = http.createServer(async (req, res) => {
     // Same path as on Netlify, so the app needs no changes
     if (url.pathname === "/.netlify/functions/card-prices") {
       const r = await handler({ queryStringParameters: Object.fromEntries(url.searchParams) });
+      await trackPriceCalls(req, r.calls);
       res.writeHead(r.statusCode, { "Content-Type": "application/json", ...r.headers });
       return res.end(r.body);
     }
