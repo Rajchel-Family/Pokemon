@@ -67,5 +67,5 @@ Apple asks for large iPhone screenshots. Suggested: the era timeline, a set with
 ## Still to do before submitting
 - [ ] Set `CONTACT_EMAIL` on the server, so the support page has a way to reach you
 - [ ] Create the reviewer's test account and give it a few cards
-- [ ] Supply a sharp 1024×1024 icon
+- [x] 1024×1024 icon added
 - [ ] Take the screenshots
