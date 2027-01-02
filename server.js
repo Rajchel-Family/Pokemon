@@ -17,13 +17,14 @@ const FILES = {
   "/icon-512.png": ["icon-512.png", "image/png"],
   "/logo.png": ["logo.png", "image/png"],
   "/privacy": ["privacy.html", "text/html; charset=utf-8"],
+  "/support": ["support.html", "text/html; charset=utf-8"],
 };
 
-// The address shown on the privacy policy, from CONTACT_EMAIL
+// The address shown on the privacy and support pages, from CONTACT_EMAIL
 function contact() {
   const email = String(process.env.CONTACT_EMAIL || "").trim();
   if (!/^[^\s<>"'@]+@[^\s<>"'@]+$/.test(email)) return "";
-  return `<h2>Contact</h2><p>Questions or requests about your data: <a href="mailto:${email}">${email}</a></p>`;
+  return `<h2>Contact</h2><p>Questions, problems or requests about your data: <a href="mailto:${email}">${email}</a></p>`;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -38,7 +39,7 @@ const server = http.createServer(async (req, res) => {
       return res.end("Not found");
     }
     let body = await fs.promises.readFile(path.join(__dirname, file[0]));
-    if (file[0] === "privacy.html") body = body.toString().replace("<!--contact-->", contact());
+    if (file[0] === "privacy.html" || file[0] === "support.html") body = body.toString().replace("<!--contact-->", contact());
     res.writeHead(200, { "Content-Type": file[1], "Cache-Control": "no-cache" });
     res.end(body);
   } catch (e) {
