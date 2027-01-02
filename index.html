@@ -14,7 +14,7 @@
   :root{
     --bg:#0a0c11;--card:rgba(255,255,255,.045);--card-hi:rgba(255,255,255,.08);--line:rgba(255,255,255,.09);
     --text:#f4f6fb;--dim:#8f97a8;--have:#34d399;--need:#f87171;--accent:#ffcb05;--sheet:#14171f;
-    --nav:calc(56px + env(safe-area-inset-top));
+    --nav:calc(84px + env(safe-area-inset-top));
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{background:var(--bg)}
@@ -29,23 +29,34 @@
   .top,header,.toolbar,.sync,main,footer{max-width:1120px;margin-left:auto;margin-right:auto}
 
   /* Navigation */
-  .nav{position:sticky;top:0;z-index:6;background:rgba(10,12,17,.72);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);border-bottom:1px solid var(--line)}
-  .top{display:flex;align-items:center;gap:8px;height:var(--nav);padding:env(safe-area-inset-top) 16px 0}
-  .back{flex:1;min-width:0;text-align:left;background:none;border:0;padding:8px 0;color:var(--text);font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .back:disabled{color:var(--dim);font-weight:700;font-size:11px;letter-spacing:.18em;text-transform:uppercase}
-  .account{height:34px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:0 14px;font-size:13px;font-weight:600;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .star{width:34px;height:34px;flex-shrink:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:rgba(255,255,255,.28);font-size:17px;line-height:1;padding:0;transition:color .15s,background .15s,transform .15s}
+  .nav{position:sticky;top:0;z-index:6;background:rgba(10,12,17,.82);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px)}
+  body.home .nav{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  /* Equal side columns keep the title or logo dead centre */
+  .top{--side:46px;display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--side);align-items:center;gap:10px;height:var(--nav);padding:env(safe-area-inset-top) 16px 0}
+  .top.with-star{--side:100px}
+  .round{width:46px;height:46px;flex-shrink:0;display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card-hi);color:var(--text);text-decoration:none;transition:transform .15s,background .15s}
+  .round:active{transform:scale(.92)}
+  .round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .back.off{visibility:hidden}
+  .actions{display:flex;justify-content:flex-end;gap:8px}
+  .account{font-size:18px;font-weight:800;text-transform:uppercase}
+  .account.in{background:linear-gradient(135deg,#6366f1,#34d399);border-color:transparent}
+  #title{min-width:0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;font-size:clamp(21px,5.6vw,30px);font-weight:800;letter-spacing:-.025em;line-height:1.1}
+  #title .logo{width:100%;max-width:240px;height:46px;object-position:center}
+  #title>b,#title .name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #title>b.shine{background:linear-gradient(90deg,#ffd76a,#6ee7b7,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #title small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  #title .logo~b{font-size:11px;line-height:1.15;white-space:normal}
+  #title .logo:has(~b){height:40px}
+  .star{width:46px;height:46px;flex-shrink:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:rgba(255,255,255,.28);font-size:22px;line-height:1;padding:0;transition:color .15s,background .15s,transform .15s}
   .star:active{transform:scale(.9)}
   .star.on{color:var(--accent);background:rgba(255,203,5,.13);border-color:rgba(255,203,5,.4)}
 
-  /* Page header */
-  header{padding:18px 16px 4px}
-  h1{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 14px;font-size:30px;font-weight:800;letter-spacing:-.025em}
-  h1 #title{min-width:0}
-  h1 #title span{display:block;font-size:14px;font-weight:600;letter-spacing:0;margin-top:6px}
-  h1 small{color:var(--dim);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-  h1 .logo{height:60px;object-position:left center}
-  .bar{height:6px;border-radius:99px;background:var(--card-hi);overflow:hidden;margin-bottom:14px}
+  /* Below the navigation on the card and profile pages */
+  header{padding:6px 16px 4px}
+  .progress{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .progress small{color:var(--dim);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bar{flex:1;height:8px;border-radius:99px;background:var(--card-hi);overflow:hidden}
   .bar>div{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#22c55e,#6ee7b7);transition:width .35s ease}
   .value{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(52,211,153,.13),rgba(99,102,241,.08) 60%,rgba(255,255,255,.03));color:var(--dim);font-size:12px}
   .value b{display:block;margin-top:2px;color:var(--text);font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -76,7 +87,6 @@
   .row>.star.on{background:rgba(40,32,4,.85)}
   .row:has(.star) a{padding-top:30px}
   .logo{display:block;width:100%;height:68px;object-fit:contain;filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 4px 10px rgba(0,0,0,.35))}
-  h1 .logo{width:auto;max-width:min(100%,260px)}
   .hint{margin:12px 16px 0;padding:20px;border:1px dashed var(--line);border-radius:18px;text-align:center;color:var(--dim);font-size:13px}
   main{padding-bottom:28px}
 
@@ -193,9 +203,6 @@
   /* Home: the timeline fills the screen */
   body.home{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:640px}
   body.home main{flex:1;display:flex;flex-direction:column;width:100%;max-width:none;min-height:0;padding:0 0 env(safe-area-inset-bottom)}
-  .hero{text-align:center;padding:20px 16px 0}
-  .hero h1{display:block;margin:0;font-size:clamp(28px,7vw,46px);background:linear-gradient(90deg,#ffd76a,#6ee7b7,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .hero p{margin:6px 0 0;color:var(--dim);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
   body.home .tl{--w:clamp(230px,70vw,300px);flex:1;display:flex;flex-direction:column;min-height:0;margin-top:0}
   body.home .tl-track{flex:1;min-height:0}
   body.home .tl-item{grid-template-rows:minmax(0,1fr) 64px minmax(0,1fr)}
@@ -204,21 +211,17 @@
   body.home .tl-card span{font-size:12px}
   body.home .tl-date{font-size:15px}
   body.home .tl-year{font-size:clamp(150px,42vw,380px)}
+  body.home main{padding-top:0}
   body.home .tl-nav{padding:6px 16px 20px}
-  .hero h1.mark{display:flex;flex-direction:column;align-items:center;background:none;color:var(--text)}
-  .hero h1.mark .logo{height:clamp(56px,9vh,84px);object-position:center}
-  .hero h1.mark span{font-size:24px}
   .tl-card .logo+b{min-height:0;font-size:14px}
   /* Shorter screens: smaller cards so nothing gets cut off */
   @media (max-height:800px){
-    .hero{padding-top:12px}
     body.home .tl-card{padding-top:14px;padding-bottom:10px;gap:4px}
     body.home .tl-slot:has(.star) .tl-card{padding-top:30px}
     body.home .tl-card .logo{height:52px}
     body.home .tl-card b:first-child{min-height:52px}
     body.home .tl-nav{padding-bottom:10px}
   }
-  .nav-link{text-decoration:none;display:flex;align-items:center}
   .profile-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 16px 0;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
   .profile-card b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis}
   .profile-card span{display:block;margin-top:2px;font-size:12px;color:var(--dim)}
@@ -227,7 +230,6 @@
   .hint a{color:var(--accent)}
   /* Phones and other tall, narrow screens: the timeline runs top to bottom */
   @media (max-width:700px) and (max-aspect-ratio:4/5){
-    .hero{padding-top:12px}
     body.home .tl-track{flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;padding:0 16px 0 0}
     body.home .tl-track.drag{scroll-snap-type:none}
     /* Spacers let the first and last items reach the middle */
@@ -259,15 +261,17 @@
 </head>
 <body>
 <nav class="nav">
-  <div class="top">
-    <button class="back" id="back"></button>
-    <a class="account nav-link" id="account" href="#/profile">Profile</a>
-    <button class="star" id="star" aria-label="Collecting this set">★</button>
+  <div class="top" id="top">
+    <button class="round back" id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1 id="title"></h1>
+    <div class="actions">
+      <button class="star" id="star" aria-label="Collecting this set">★</button>
+      <a class="round account" id="account" href="#/profile" aria-label="Profile"></a>
+    </div>
   </div>
 </nav>
 <header id="head">
-  <h1><span id="title"></span> <small id="count"></small></h1>
-  <div class="bar" id="bar"><div id="fill"></div></div>
+  <div class="progress" id="bar"><div class="bar"><div id="fill"></div></div><small id="count"></small></div>
   <div class="value" id="value-box"><span>Collection value<b id="value"></b></span><span id="value-note"></span></div>
 </header>
 <p class="sync" id="sync"></p>
@@ -429,10 +433,10 @@ const upright=matchMedia("(max-width:700px) and (max-aspect-ratio:4/5)"); // mat
 // Turning the phone swaps direction, so draw the timeline again
 upright.addEventListener("change",()=>{if(view==="home"||view==="era"){main.tlHtml="";render()}});
 // items: {href, card (HTML), date, year, star (set id, optional)}
-function showTimeline(key,hero,items){
+function showTimeline(key,items){
   // Colour ages from warm gold (oldest) to cool violet (newest)
   const hue=i=>Math.round(35+i*(245/Math.max(1,items.length-1)));
-  const html=`<div class="hero">${hero}</div><div class="tl" id="tl">
+  const html=`<div class="tl" id="tl">
     <div class="tl-year" id="tl-year" aria-hidden="true"></div>
     <div class="tl-track" id="tl-track">${items.map((x,i)=>`<div class="tl-item" style="--h:${hue(i)};--i:${Math.min(i,6)}" data-year="${x.year}">
         <div class="tl-slot"><a class="tl-card" href="${x.href}" draggable="false">${x.card}</a>${x.star?`<button class="star" data-star="${x.star}" aria-label="Collecting this set">★</button>`:""}</div>
@@ -531,10 +535,14 @@ function startTimeline(key){
 
 const span=era=>{const a=year(era.sets[0].date),b=year(era.sets.at(-1).date);return a===b?a:`${a}–${b}`};
 const count=(n,word)=>`${n} ${word}${n===1?"":"s"}`;
+// Only touch the title when it changes, so logos don't reload
+function setTitle(html){const t=$("title");if(t.html!==html){t.innerHTML=html;t.html=html}}
+const PERSON=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>`;
 function renderHome(){
   const eras=CATALOG.filter(e=>!e.other); // side releases will get their own home later
   const first=year(eras[0].sets[0].date),last=year(eras.at(-1).sets.at(-1).date);
-  showTimeline("eras",`<h1>Through the ages</h1><p>${first} – ${last} · ${eras.length} eras</p>`,
+  setTitle(`<b class="shine">Through the ages</b><small>${first} – ${last} · ${eras.length} eras</small>`);
+  showTimeline("eras",
     eras.map(era=>({
       href:`#/era/${encodeURIComponent(era.id)}`,
       card:`${brand(era,"b")}<span>${span(era)} · ${count(era.sets.length,"set")}</span>`,
@@ -542,7 +550,8 @@ function renderHome(){
     })));
 }
 function renderEra(){
-  showTimeline(`era:${viewEra.id}`,`<h1 class="mark">${brand(viewEra,"span")}</h1><p>${span(viewEra)} · ${count(viewEra.sets.length,"set")}</p>`,
+  setTitle(`${brand(viewEra,"b")}<small>${span(viewEra)} · ${count(viewEra.sets.length,"set")}</small>`);
+  showTimeline(`era:${viewEra.id}`,
     viewEra.sets.map(({id})=>{
       const x=ALL_SETS.get(id),have=ownedIn(x).size;
       return {
@@ -594,13 +603,18 @@ function render(){
   const home=view==="home";
   const onTimeline=home||view==="era";
   document.body.classList.toggle("home",onTimeline);
-  $("back").textContent=home?"Card Tracker":onSet?`‹ ${fromProfile?"Profile":set.era.name}`:"‹ Timeline";
+  $("back").classList.toggle("off",home);
   $("back").disabled=home;
-  $("account").textContent=Account.user||"Profile";
+  $("back").setAttribute("aria-label",`Back to ${onSet?(fromProfile?"Profile":set.era.name):"the timeline"}`);
+  $("top").classList.toggle("with-star",onSet);
+  const who=Account.user;
+  $("account").innerHTML=who?esc(who[0]):PERSON;
+  $("account").classList.toggle("in",!!who);
+  $("account").setAttribute("aria-label",who?`Profile: ${who}`:"Profile");
   $("account").hidden=view==="profile";
   $("head").hidden=onTimeline;
-  if(view==="profile")$("title").textContent="My Collection";
-  else if(onSet)$("title").innerHTML=brand(set,"span");
+  if(view==="profile")setTitle(`<b>My Collection</b>`);
+  else if(onSet)setTitle(brand(set,"b"));
   for(const id of ["count","bar","toolbar","footer","star"])$(id).hidden=!onSet;
   if(home){renderHome();return}
   if(view==="profile"){renderProfile();showValue();return}
