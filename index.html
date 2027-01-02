@@ -127,7 +127,11 @@
   .c .meta{cursor:pointer;padding:7px 9px 8px;font-size:11px;line-height:1.3;border-top:1px solid var(--line)}
   .c .meta b{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:10px;font-weight:600;font-variant-numeric:tabular-nums}
   .c .meta .phint{width:18px;height:18px;border-radius:50%;background:rgba(255,203,5,.15);color:var(--accent);font-size:10px;font-weight:800;line-height:18px;text-align:center}
-  .c .meta span:last-child{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .c .meta>.name{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* What an owned card counts as; wraps onto two lines when the card is narrow */
+  .c .worth{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:4px;margin-top:3px;color:var(--dim);font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+  .c .worth:empty{display:none}
+  .c .worth em{color:var(--have);font-style:normal}
   .c .tick{position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.45);color:transparent;font-size:0;line-height:26px;font-weight:800;text-align:center}
   .c.have .tick{border-color:var(--have);background:var(--have);color:#052e1c;font-size:15px}
   .holo{position:absolute;top:8px;left:8px;padding:2px 6px;border-radius:99px;background:rgba(0,0,0,.65);color:var(--accent);font-size:8px;font-weight:800;letter-spacing:.08em}
@@ -707,6 +711,15 @@ function renderProfile(){
       :`<p class="hint">Tap ★ on a set to keep it here. <a href="#/">Find a set on the timeline</a></p>`)+links;
 }
 
+// The condition and dollars an owned card adds to the collection value
+const SHORT={nm:"NM",lp:"LP",mp:"MP"};
+function worthHtml(id){
+  if(!owned.has(id))return "";
+  const pick=values[id],n=copies(set,id);
+  return pick?`<span>${SHORT[pick[0]]||LABELS[pick[0]]}${n>1?` ×${n}`:""}</span><em>${fmt(pick[1]*n)}</em>`:`<span>Not priced</span>`;
+}
+const paintWorth=()=>main.querySelectorAll(".c").forEach(el=>el.querySelector(".worth").innerHTML=worthHtml(byId.get(el.dataset.id).id));
+
 function renderCards(){
   main.innerHTML="";
   let shown=0;
@@ -727,7 +740,7 @@ function renderCards(){
         (c.holo?`<span class="holo">HOLO</span>`:"")+
         `<button class="tick" aria-pressed="${owned.has(c.id)}" aria-label="Own ${esc(c.n)}">${owned.has(c.id)?"✓":"✗"}</button>`+
         (owned.has(c.id)&&counts[c.id]>1?`<span class="count">×${counts[c.id]}</span>`:"")+
-        `<div class="meta"><b>${esc(c.label)} <span class="phint">$</span></b><span>${esc(c.n)}</span></div>`;
+        `<div class="meta"><b>${esc(c.label)} <span class="phint">$</span></b><span class="name">${esc(c.n)}</span><div class="worth">${worthHtml(c.id)}</div></div>`;
       grid.append(el);
     }
     main.append(grid);
@@ -949,6 +962,7 @@ main.addEventListener("click",e=>{
     const tick=el.querySelector(".tick");
     tick.textContent=owned.has(c.id)?"✓":"✗";tick.setAttribute("aria-pressed",owned.has(c.id));
     progress();
+    paintWorth();
     if(navigator.vibrate)navigator.vibrate(8);
     $("star").classList.toggle("on",isCollecting(setId));
   }else render();
@@ -1141,7 +1155,7 @@ async function priceCards(s,sid,list,replace){
   try{localStorage.setItem(Account.storageKey(`${s.key}Values`),JSON.stringify(latest))}catch(e){}
   Account.push();
   bulkNotes[sid]=failed?`No price found for ${failed} card${failed===1?"":"s"}.<button data-retry>Try again</button>`:"";
-  if(set&&setId===sid){values=latest;showBulk();showValue();if(view==="card")render()}
+  if(set&&setId===sid){values=latest;showBulk();showValue();if(view==="card")render();else if(view==="set")paintWorth()}
 }
 
 function showBulk(){
